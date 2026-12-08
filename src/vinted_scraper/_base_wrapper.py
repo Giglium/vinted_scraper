@@ -2,7 +2,9 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, NoReturn, Optional, Tuple
+from typing import Any, NoReturn
+
+import httpx
 
 from .models import VintedSession
 from .utils import (
@@ -47,11 +49,11 @@ class BaseVintedWrapper:
     """
 
     baseurl: str
-    session: Optional[VintedSession] = None
-    user_agent: Optional[str] = None
-    config: Optional[Dict] = None
-    cookie_names: Optional[List[str]] = None
-    locale: Optional[str] = None
+    session: VintedSession | None = None
+    user_agent: str | None = None
+    config: dict[str, Any] | None = None
+    cookie_names: list[str] | None = None
+    locale: str | None = None
 
     def _needs_session(self) -> bool:
         """Return whether a session must be fetched from the landing page.
@@ -61,7 +63,7 @@ class BaseVintedWrapper:
         """
         return self.session is None or self.session.is_empty()
 
-    def _validate_and_init(self) -> Tuple[Dict, Dict]:
+    def _validate_and_init(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """Validate base URL, set defaults, and return both httpx configs.
 
         Called by subclass ``__post_init__`` implementations.
@@ -120,7 +122,7 @@ class BaseVintedWrapper:
 
     # -- curl helpers ---------------------------------------------------------
 
-    def _build_curl_headers(self) -> Dict[str, str]:
+    def _build_curl_headers(self) -> dict[str, str]:
         """Build headers for an API request.
 
         Returns:
@@ -133,7 +135,7 @@ class BaseVintedWrapper:
             self.session,
         )
 
-    def _build_page_headers(self) -> Dict[str, str]:
+    def _build_page_headers(self) -> dict[str, str]:
         """Build browser-like headers for an item page (document) request.
 
         Returns:
@@ -147,7 +149,9 @@ class BaseVintedWrapper:
         return headers
 
     @staticmethod
-    def _handle_curl_response(response, endpoint: str) -> Dict[str, Any]:
+    def _handle_curl_response(
+        response: httpx.Response, endpoint: str
+    ) -> dict[str, Any]:
         """Process a successful (200) curl response.
 
         Args:
@@ -212,7 +216,7 @@ class BaseVintedWrapper:
         """
         return API_USER.format(user_id=user_id)
 
-    def _get_cookie_headers(self) -> Dict:
+    def _get_cookie_headers(self) -> dict[str, str]:
         """Build headers for the cookie-fetch request.
 
         Returns:

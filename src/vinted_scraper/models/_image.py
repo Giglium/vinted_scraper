@@ -2,7 +2,7 @@
 """Vinted image model."""
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Any
 
 from ._high_resolution import VintedHighResolution
 from ._json_model import VintedJsonModel
@@ -17,22 +17,22 @@ class VintedImage(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    id: Optional[int] = None
-    image_no: Optional[int] = None
-    width: Optional[int] = None
-    height: Optional[int] = None
-    temp_uuid: Optional[str] = None
-    url: Optional[str] = None
-    dominant_color: Optional[str] = None
-    dominant_color_opaque: Optional[str] = None
-    thumbnails: Optional[List[VintedMedia]] = None
-    is_main: Optional[bool] = None
-    is_suspicious: Optional[bool] = None
-    orientation: Optional[str] = None
-    high_resolution: Optional[VintedHighResolution] = None
-    full_size_url: Optional[str] = None
-    is_hidden: Optional[bool] = None
-    extra: Optional[dict] = None
+    id: int | None = None
+    image_no: int | None = None
+    width: int | None = None
+    height: int | None = None
+    temp_uuid: str | None = None
+    url: str | None = None
+    dominant_color: str | None = None
+    dominant_color_opaque: str | None = None
+    thumbnails: list[VintedMedia] | None = None
+    is_main: bool | None = None
+    is_suspicious: bool | None = None
+    orientation: str | None = None
+    high_resolution: VintedHighResolution | None = None
+    full_size_url: str | None = None
+    is_hidden: bool | None = None
+    extra: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

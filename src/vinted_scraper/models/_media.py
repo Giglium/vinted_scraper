@@ -1,7 +1,6 @@
 """Vinted media model."""
 
 from dataclasses import dataclass
-from typing import Optional
 
 from ._json_model import VintedJsonModel
 
@@ -14,8 +13,8 @@ class VintedMedia(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    type: Optional[str] = None
-    url: Optional[str] = None
-    width: Optional[int] = None
-    height: Optional[int] = None
-    original_size: Optional[str] = None
+    type: str | None = None
+    url: str | None = None
+    width: int | None = None
+    height: int | None = None
+    original_size: str | None = None

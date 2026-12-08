@@ -13,7 +13,7 @@ def main() -> None:
     # Define search parameters
     params = {"search_text": "board games"}
 
-    # Perform search - returns Dict[str, Any]
+    # Perform search - returns dict[str, Any]
     response = wrapper.search(params)
 
     # Fetch item details for the first result

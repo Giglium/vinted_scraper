@@ -1,7 +1,6 @@
 """Vinted high resolution image model."""
 
 from dataclasses import dataclass
-from typing import Optional
 
 from ._json_model import VintedJsonModel
 
@@ -14,6 +13,6 @@ class VintedHighResolution(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    id: Optional[str] = None
-    timestamp: Optional[int] = None
-    orientation: Optional[str] = None
+    id: str | None = None
+    timestamp: int | None = None
+    orientation: str | None = None

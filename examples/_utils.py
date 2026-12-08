@@ -8,8 +8,9 @@ This module provides helper functions used across example scripts:
 
 import asyncio
 import logging
+from collections.abc import Callable
 from time import sleep
-from typing import Any, Callable
+from typing import Any
 
 
 def configure_logging() -> None:

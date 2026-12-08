@@ -13,7 +13,7 @@ async def main() -> None:
     # Define search parameters
     params = {"search_text": "board games"}
 
-    # Perform async search - returns Dict[str, Any]
+    # Perform async search - returns dict[str, Any]
     response = await wrapper.search(params)
 
     # Fetch item details for the first result

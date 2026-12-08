@@ -2,7 +2,7 @@
 """Vinted user model."""
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any
 
 from ._image import VintedImage
 from ._json_model import VintedJsonModel
@@ -19,69 +19,69 @@ class VintedUser(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    id: Optional[int] = None
-    anon_id: Optional[str] = None
-    login: Optional[str] = None
-    real_name: Optional[str] = None
-    email: Optional[str] = None
-    business: Optional[bool] = None
-    business_account_id: Optional[int] = None
-    business_account: Optional[dict] = None
-    profile_url: Optional[str] = None
-    share_profile_url: Optional[str] = None
-    path: Optional[str] = None
-    photo: Optional[VintedImage] = None
-    about: Optional[str] = None
-    birthday: Optional[str] = None
-    country_id: Optional[int] = None
-    country_code: Optional[str] = None
-    country_iso_code: Optional[str] = None
-    country_title: Optional[str] = None
-    country_title_local: Optional[str] = None
-    city: Optional[str] = None
-    city_id: Optional[int] = None
-    expose_location: Optional[bool] = None
-    default_address: Optional[dict] = None
-    locale: Optional[str] = None
-    iso_locale_code: Optional[str] = None
-    localization: Optional[str] = None
-    currency: Optional[str] = None
-    item_count: Optional[int] = None
-    total_items_count: Optional[int] = None
-    given_item_count: Optional[int] = None
-    taken_item_count: Optional[int] = None
-    followers_count: Optional[int] = None
-    following_count: Optional[int] = None
-    following_brands_count: Optional[int] = None
-    is_favourite: Optional[bool] = None
-    hates_you: Optional[bool] = None
-    is_hated: Optional[bool] = None
-    feedback_count: Optional[int] = None
-    feedback_reputation: Optional[float] = None
-    positive_feedback_count: Optional[int] = None
-    neutral_feedback_count: Optional[int] = None
-    negative_feedback_count: Optional[int] = None
-    hide_feedback: Optional[bool] = None
-    is_online: Optional[bool] = None
-    last_loged_on: Optional[str] = None
-    last_loged_on_ts: Optional[str] = None
-    is_on_holiday: Optional[bool] = None
-    account_status: Optional[int] = None
-    is_deleted: Optional[bool] = None
-    is_account_banned: Optional[bool] = None
-    account_ban_date: Optional[str] = None
-    action_restriction: Optional[str] = None
-    can_view_profile: Optional[bool] = None
-    moderator: Optional[bool] = None
-    is_catalog_moderator: Optional[bool] = None
-    allow_direct_messaging: Optional[bool] = None
-    avg_response_time: Optional[int] = None
-    msg_template_count: Optional[int] = None
-    can_bundle: Optional[bool] = None
-    bundle_discount: Optional[dict] = None
-    fundraiser: Optional[dict] = None
-    updated_on: Optional[int] = None
-    verification: Optional[dict] = None
+    id: int | None = None
+    anon_id: str | None = None
+    login: str | None = None
+    real_name: str | None = None
+    email: str | None = None
+    business: bool | None = None
+    business_account_id: int | None = None
+    business_account: dict[str, Any] | None = None
+    profile_url: str | None = None
+    share_profile_url: str | None = None
+    path: str | None = None
+    photo: VintedImage | None = None
+    about: str | None = None
+    birthday: str | None = None
+    country_id: int | None = None
+    country_code: str | None = None
+    country_iso_code: str | None = None
+    country_title: str | None = None
+    country_title_local: str | None = None
+    city: str | None = None
+    city_id: int | None = None
+    expose_location: bool | None = None
+    default_address: dict[str, Any] | None = None
+    locale: str | None = None
+    iso_locale_code: str | None = None
+    localization: str | None = None
+    currency: str | None = None
+    item_count: int | None = None
+    total_items_count: int | None = None
+    given_item_count: int | None = None
+    taken_item_count: int | None = None
+    followers_count: int | None = None
+    following_count: int | None = None
+    following_brands_count: int | None = None
+    is_favourite: bool | None = None
+    hates_you: bool | None = None
+    is_hated: bool | None = None
+    feedback_count: int | None = None
+    feedback_reputation: float | None = None
+    positive_feedback_count: int | None = None
+    neutral_feedback_count: int | None = None
+    negative_feedback_count: int | None = None
+    hide_feedback: bool | None = None
+    is_online: bool | None = None
+    last_loged_on: str | None = None
+    last_loged_on_ts: str | None = None
+    is_on_holiday: bool | None = None
+    account_status: int | None = None
+    is_deleted: bool | None = None
+    is_account_banned: bool | None = None
+    account_ban_date: str | None = None
+    action_restriction: str | None = None
+    can_view_profile: bool | None = None
+    moderator: bool | None = None
+    is_catalog_moderator: bool | None = None
+    allow_direct_messaging: bool | None = None
+    avg_response_time: int | None = None
+    msg_template_count: int | None = None
+    can_bundle: bool | None = None
+    bundle_discount: dict[str, Any] | None = None
+    fundraiser: dict[str, Any] | None = None
+    updated_on: int | None = None
+    verification: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

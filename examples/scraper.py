@@ -13,7 +13,7 @@ def main() -> None:
     # Define search parameters
     params = {"search_text": "board games"}
 
-    # Perform search - returns List[VintedItem]
+    # Perform search - returns list[VintedItem]
     items = scraper.search(params)
 
     # Enrich first item with description from the item page

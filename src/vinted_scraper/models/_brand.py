@@ -1,7 +1,6 @@
 """Vinted brand model."""
 
 from dataclasses import dataclass
-from typing import Optional
 
 from ._json_model import VintedJsonModel
 
@@ -17,4 +16,4 @@ class VintedBrand(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    title: Optional[str] = None
+    title: str | None = None

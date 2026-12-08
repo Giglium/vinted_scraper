@@ -1,6 +1,6 @@
 """HTTP utilities for httpx client configuration and cookie handling."""
 
-from typing import Dict, List, Optional
+from typing import Any
 
 import httpx
 
@@ -13,7 +13,9 @@ __all__ = [
 ]
 
 
-def get_httpx_config(baseurl: str, config: Optional[Dict] = None) -> Dict:
+def get_httpx_config(
+    baseurl: str, config: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Returns configuration dictionary for httpx.Client.
 
     Provides default configuration (base_url, timeout, follow_redirects)
@@ -36,8 +38,8 @@ def get_httpx_config(baseurl: str, config: Optional[Dict] = None) -> Dict:
 
 
 def extract_cookie_from_response(
-    response: httpx.Response, cookie_names: List[str]
-) -> Dict[str, str]:
+    response: httpx.Response, cookie_names: list[str]
+) -> dict[str, str]:
     """Extracts specified cookies from httpx response.
 
     Args:
@@ -54,7 +56,7 @@ def extract_cookie_from_response(
     }
 
 
-def extract_anon_id_from_response(response: httpx.Response) -> Optional[str]:
+def extract_anon_id_from_response(response: httpx.Response) -> str | None:
     """Extracts the anonymous id header from an httpx response.
 
     Args:

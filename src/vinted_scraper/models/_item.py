@@ -2,7 +2,7 @@
 """Vinted item model."""
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Any
 
 from ._brand import VintedBrand
 from ._image import VintedImage
@@ -10,7 +10,7 @@ from ._json_model import VintedJsonModel
 from ._user import VintedUser
 
 
-def _parse_price(value) -> Optional[float]:
+def _parse_price(value: Any) -> float | None:
     """Parse a price value from the API response.
 
     Args:
@@ -34,8 +34,8 @@ def _parse_price(value) -> Optional[float]:
 
 
 def _parse_price_with_currency(
-    value,
-) -> Tuple[Optional[float], Optional[str]]:
+    value: Any,
+) -> tuple[float | None, str | None]:
     """Parse a price value and optional currency from the API response.
 
     Handles the dict format ``{"amount": "9.99", "currency_code": "EUR"}``
@@ -76,31 +76,31 @@ class VintedItem(VintedJsonModel):
         Some attributes may be `None` if not present in the API response.
     """
 
-    id: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    currency: Optional[str] = None
-    photos: Optional[List[VintedImage]] = None
-    price: Optional[float] = None
-    conversion: Optional[str] = None
-    favourite_count: Optional[int] = None
-    is_favourite: Optional[bool] = None
-    view_count: Optional[int] = None
-    user: Optional[VintedUser] = None
-    promoted: Optional[bool] = None
-    brand: Optional[VintedBrand] = None
-    path: Optional[str] = None
-    url: Optional[str] = None
-    image: Optional[str] = None
-    status: Optional[str] = None
-    service_fee: Optional[float] = None
-    total_item_price: Optional[float] = None
-    is_visible: Optional[bool] = None
-    brand_title: Optional[str] = None
-    size_title: Optional[str] = None
-    content_source: Optional[str] = None
-    item_box: Optional[dict] = None
-    search_tracking_params: Optional[dict] = None
+    id: int | None = None
+    title: str | None = None
+    description: str | None = None
+    currency: str | None = None
+    photos: list[VintedImage] | None = None
+    price: float | None = None
+    conversion: str | None = None
+    favourite_count: int | None = None
+    is_favourite: bool | None = None
+    view_count: int | None = None
+    user: VintedUser | None = None
+    promoted: bool | None = None
+    brand: VintedBrand | None = None
+    path: str | None = None
+    url: str | None = None
+    image: str | None = None
+    status: str | None = None
+    service_fee: float | None = None
+    total_item_price: float | None = None
+    is_visible: bool | None = None
+    brand_title: str | None = None
+    size_title: str | None = None
+    content_source: str | None = None
+    item_box: dict[str, Any] | None = None
+    search_tracking_params: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

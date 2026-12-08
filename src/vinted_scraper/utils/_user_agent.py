@@ -1,14 +1,10 @@
 """Random user agent selection."""
 
 import json
-import os
 import random
-import sys
 from functools import lru_cache
-from typing import Dict, List
-
-if sys.version_info >= (3, 9):  # pragma: no cover
-    from importlib.resources import files
+from importlib.resources import files
+from typing import Any
 
 __all__ = [
     "get_random_user_agent",
@@ -16,7 +12,7 @@ __all__ = [
 
 
 @lru_cache(maxsize=1)
-def _load_agents() -> List[Dict]:
+def _load_agents() -> list[dict[str, Any]]:
     """Loads user agents from JSON file (cached).
 
     Uses importlib.resources for reliable access to package data,
@@ -26,16 +22,7 @@ def _load_agents() -> List[Dict]:
     Returns:
         List of user agent dictionaries.
     """
-    if sys.version_info >= (3, 9):
-        data = files(__package__).joinpath("agents.json").read_text(encoding="utf-8")
-    else:
-        # Fallback for Python 3.8
-        with open(
-            os.path.join(os.path.dirname(__file__), "agents.json"),
-            "r",
-            encoding="utf-8",
-        ) as file:
-            data = file.read()
+    data = files(__package__).joinpath("agents.json").read_text(encoding="utf-8")
     return json.loads(data)
 
 

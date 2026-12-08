@@ -3,7 +3,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Union
+from typing import Any
 
 from ._wrapper import VintedWrapper
 from .models import OgField, VintedItem, VintedJsonModel, VintedUser
@@ -22,7 +22,7 @@ class VintedScraper(VintedWrapper):
        See https://github.com/Giglium/vinted_scraper/blob/main/examples/scraper.py
     """
 
-    def search(self, params: Optional[Dict] = None) -> List[VintedItem]:  # type: ignore
+    def search(self, params: dict[str, Any] | None = None) -> list[VintedItem]:  # type: ignore
         """Search for items on Vinted.
 
         Args:
@@ -44,7 +44,7 @@ class VintedScraper(VintedWrapper):
         return [VintedItem(json_data=item) for item in super().search(params)["items"]]
 
     def item(
-        self, item_id: str, fields: Optional[List[str]] = None
+        self, item_id: str, fields: list[str] | None = None
     ) -> VintedItem:  # type: ignore
         """Read item metadata from the public item page (HTML).
 
@@ -69,7 +69,7 @@ class VintedScraper(VintedWrapper):
         data = super().item(item_id, fields)
         return VintedItem(json_data=data)
 
-    def get_user(self, user_id: Union[int, str]) -> VintedUser:
+    def get_user(self, user_id: int | str) -> VintedUser:
         """Read a user's profile.
 
         Args:
@@ -104,7 +104,7 @@ class VintedScraper(VintedWrapper):
     def curl(
         self,
         endpoint: str,
-        params: Optional[Dict] = None,
+        params: dict[str, Any] | None = None,
         *,
         api_endpoint: bool = False,
         _retries: int = 0,

@@ -1,7 +1,6 @@
 """URL validation and HTTP header generation."""
 
 import re
-from typing import Dict
 
 from ._constants import API_HOST_PREFIX, WWW_HOST_PREFIX
 
@@ -21,7 +20,7 @@ _URL_PATTERN = re.compile(r"^https://(www\.)?[\w.-]+\.\w{2,}$")
 # locale could not be read from the landing page's ``<html lang>`` tag (see
 # ``utils/_html.py::extract_locale_from_html``).
 _DEFAULT_LOCALE = "en-US"
-_LOCALE_FALLBACK: Dict[str, str] = {
+_LOCALE_FALLBACK: dict[str, str] = {
     "com": "en-US",
     "co.uk": "en-GB",
     "at": "de-AT",
@@ -131,7 +130,7 @@ def locale_from_base_url(base_url: str) -> str:
     return _LOCALE_FALLBACK.get(labels[-1], _DEFAULT_LOCALE)
 
 
-def format_cookie_header(cookies: Dict[str, str]) -> str:
+def format_cookie_header(cookies: dict[str, str]) -> str:
     """Serialize a cookie mapping into a ``Cookie`` header value.
 
     Args:
@@ -143,7 +142,7 @@ def format_cookie_header(cookies: Dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in cookies.items())
 
 
-def get_cookie_headers(base_url: str, user_agent: str, locale: str) -> Dict:
+def get_cookie_headers(base_url: str, user_agent: str, locale: str) -> dict[str, str]:
     """Generates browser-like HTTP headers for cookie fetching.
 
     Args:
@@ -177,7 +176,7 @@ def get_curl_headers(
     user_agent: str,
     locale: str,
     session=None,
-) -> Dict:
+) -> dict[str, str]:
     """Generates HTTP headers for Vinted JSON API requests.
 
     Args:

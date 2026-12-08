@@ -3,7 +3,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Union
+from typing import Any
 
 from ._async_wrapper import AsyncVintedWrapper
 from .models import OgField, VintedItem, VintedJsonModel, VintedUser
@@ -22,7 +22,7 @@ class AsyncVintedScraper(AsyncVintedWrapper):
         See https://github.com/Giglium/vinted_scraper/blob/main/examples/async_scraper.py
     """
 
-    async def search(self, params: Optional[Dict] = None) -> List[VintedItem]:
+    async def search(self, params: dict[str, Any] | None = None) -> list[VintedItem]:
         """Search for items on Vinted asynchronously.
 
         Args:
@@ -44,9 +44,7 @@ class AsyncVintedScraper(AsyncVintedWrapper):
         response = await super().search(params)
         return [VintedItem(json_data=item) for item in response["items"]]
 
-    async def item(
-        self, item_id: str, fields: Optional[List[str]] = None
-    ) -> VintedItem:
+    async def item(self, item_id: str, fields: list[str] | None = None) -> VintedItem:
         """Read item metadata from the public item page (HTML), asynchronously.
 
         The JSON item endpoint is blocked by the anti-bot protection and returns
@@ -70,7 +68,7 @@ class AsyncVintedScraper(AsyncVintedWrapper):
         data = await super().item(item_id, fields)
         return VintedItem(json_data=data)
 
-    async def get_user(self, user_id: Union[int, str]) -> VintedUser:
+    async def get_user(self, user_id: int | str) -> VintedUser:
         """Read a user's profile.
 
         Args:
@@ -105,7 +103,7 @@ class AsyncVintedScraper(AsyncVintedWrapper):
     async def curl(
         self,
         endpoint: str,
-        params: Optional[Dict] = None,
+        params: dict[str, Any] | None = None,
         *,
         api_endpoint: bool = False,
         _retries: int = 0,

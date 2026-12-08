@@ -4,7 +4,7 @@ This module defines the VintedJsonModel base class used by all Vinted models.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 @dataclass
@@ -18,7 +18,7 @@ class VintedJsonModel:
         json_data: Raw JSON dictionary from API response.
     """
 
-    json_data: Optional[Dict] = field(default=None, repr=False, compare=False)
+    json_data: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Populate model attributes from json_data after initialization.

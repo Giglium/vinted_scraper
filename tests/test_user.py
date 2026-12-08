@@ -3,7 +3,6 @@
 """Tests for get_user (sync and async)."""
 
 import unittest
-from unittest.mock import patch
 
 from src.vinted_scraper import (
     AsyncVintedScraper,
@@ -14,6 +13,7 @@ from src.vinted_scraper import (
 from src.vinted_scraper.models import VintedImage, VintedUser
 from tests.utils import (
     BASE_URL,
+    ClientPatchMixin,
     make_session,
     read_data_from_file,
     setup_async_mock_cookie_stream,
@@ -28,13 +28,14 @@ USER_RESPONSE = read_data_from_file("user_dummy")
 PROFILE = USER_RESPONSE["user"]
 
 
-class TestWrapperGetUser(unittest.TestCase):
+class TestWrapperGetUser(ClientPatchMixin, unittest.TestCase):
     """Test VintedWrapper.get_user against the user_dummy fixture."""
 
-    @patch("src.vinted_scraper._wrapper.httpx.Client")
-    def test_returns_user_object(self, mock_client):
+    client_target = "src.vinted_scraper._wrapper.httpx.Client"
+
+    def test_returns_user_object(self):
         """get_user unwraps and returns the 'user' object."""
-        setup_mock_get(mock_client, USER_RESPONSE)
+        setup_mock_get(self.mock_client, USER_RESPONSE)
 
         wrapper = VintedWrapper(BASE_URL, make_session())
         result = wrapper.get_user(TEST_USER_ID)
@@ -42,10 +43,9 @@ class TestWrapperGetUser(unittest.TestCase):
         self.assertEqual(result, USER_RESPONSE)
         self.assertEqual(result["user"], PROFILE)
 
-    @patch("src.vinted_scraper._wrapper.httpx.Client")
-    def test_uses_site_client_and_profile_endpoint(self, mock_client):
+    def test_uses_site_client_and_profile_endpoint(self):
         """get_user routes to the site client and the profile endpoint."""
-        site, api = setup_two_clients(mock_client, USER_RESPONSE)
+        site, api = setup_two_clients(self.mock_client, USER_RESPONSE)
 
         wrapper = VintedWrapper("https://www.fakeurl.com", make_session())
         wrapper.get_user(TEST_USER_ID)
@@ -56,13 +56,14 @@ class TestWrapperGetUser(unittest.TestCase):
         self.assertEqual(args[0], f"/api/v2/users/{TEST_USER_ID}")
 
 
-class TestGetUser(unittest.TestCase):
+class TestGetUser(ClientPatchMixin, unittest.TestCase):
     """Test VintedScraper.get_user maps the fixture into a VintedUser."""
 
-    @patch("src.vinted_scraper._wrapper.httpx.Client")
-    def test_returns_typed_user(self, mock_client):
+    client_target = "src.vinted_scraper._wrapper.httpx.Client"
+
+    def test_returns_typed_user(self):
         """get_user maps the full profile into typed VintedUser fields."""
-        setup_mock_get(mock_client, USER_RESPONSE)
+        setup_mock_get(self.mock_client, USER_RESPONSE)
 
         scraper = VintedScraper(BASE_URL, make_session())
         user = scraper.get_user(TEST_USER_ID)
@@ -89,24 +90,24 @@ class TestGetUser(unittest.TestCase):
         self.assertIsInstance(user.photo, VintedImage)
         self.assertEqual(user.photo.url, "https://www.fakeurl.com/a.jpg")
 
-    @patch("src.vinted_scraper._wrapper.httpx.Client")
-    def test_propagates_errors(self, mock_client):
+    def test_propagates_errors(self):
         """A non-200 response surfaces as a RuntimeError from curl."""
-        setup_mock_get(mock_client, status_code=404, text="")
+        setup_mock_get(self.mock_client, status_code=404, text="")
 
         scraper = VintedScraper(BASE_URL, make_session())
         with self.assertRaisesRegex(RuntimeError, "404"):
             scraper.get_user(TEST_USER_ID)
 
 
-class TestAsyncWrapperGetUser(unittest.IsolatedAsyncioTestCase):
+class TestAsyncWrapperGetUser(ClientPatchMixin, unittest.IsolatedAsyncioTestCase):
     """Async counterpart: AsyncVintedWrapper.get_user."""
 
-    @patch("src.vinted_scraper._async_wrapper.httpx.AsyncClient")
-    async def test_returns_user_object(self, mock_client):
+    client_target = "src.vinted_scraper._async_wrapper.httpx.AsyncClient"
+
+    async def test_returns_user_object(self):
         """get_user unwraps and returns the 'user' object."""
-        setup_async_mock_cookie_stream(mock_client)
-        setup_async_mock_get(mock_client, USER_RESPONSE)
+        setup_async_mock_cookie_stream(self.mock_client)
+        setup_async_mock_get(self.mock_client, USER_RESPONSE)
 
         wrapper = await AsyncVintedWrapper.create(BASE_URL, session=make_session())
         result = await wrapper.get_user(TEST_USER_ID)
@@ -115,14 +116,15 @@ class TestAsyncWrapperGetUser(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["user"], PROFILE)
 
 
-class TestAsyncGetUser(unittest.IsolatedAsyncioTestCase):
+class TestAsyncGetUser(ClientPatchMixin, unittest.IsolatedAsyncioTestCase):
     """Async counterpart: AsyncVintedScraper.get_user."""
 
-    @patch("src.vinted_scraper._async_wrapper.httpx.AsyncClient")
-    async def test_returns_typed_user(self, mock_client):
+    client_target = "src.vinted_scraper._async_wrapper.httpx.AsyncClient"
+
+    async def test_returns_typed_user(self):
         """get_user maps the full profile into a typed VintedUser."""
-        setup_async_mock_cookie_stream(mock_client)
-        setup_async_mock_get(mock_client, USER_RESPONSE)
+        setup_async_mock_cookie_stream(self.mock_client)
+        setup_async_mock_get(self.mock_client, USER_RESPONSE)
 
         scraper = await AsyncVintedScraper.create(BASE_URL, session=make_session())
         user = await scraper.get_user(TEST_USER_ID)

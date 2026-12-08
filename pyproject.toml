@@ -3,15 +3,13 @@ name = "vinted_scraper"
 version = "5.2.0"
 description = "A very simple Python package for scraping Vinted. Supports both synchronous and asynchronous operations with automatic cookie management and typed responses."
 readme = "README.md"
-requires-python = ">= 3.8"
+requires-python = ">= 3.10"
 authors = [{ name = "Giglium" }]
 license = "MIT"
 license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -23,11 +21,15 @@ classifiers = [
 ]
 
 dependencies = [
-    "httpx[brotli]>=0.28.1 ; python_full_version >= '3.8'",
+    "httpx[brotli]>=0.28.1",
 ]
+
+[tool.black]
+target-version = ["py310"]
 
 [tool.isort]
 profile = "black"
+py_version = 310
 
 [tool.coverage.run]
 relative_files = true

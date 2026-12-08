@@ -2,7 +2,7 @@
 
 import html as _html
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..models import OgField
 from ._constants import CSRF_MARKER
@@ -46,7 +46,7 @@ class ChunkAccumulator:
         # Overlap kept between chunks so a marker split across a boundary is
         # still detected.
         self._tail_size = max(len(self._stop_marker) - 1, 0)
-        self._parts: List[str] = []
+        self._parts: list[str] = []
         self._tail = ""
 
     def add(self, chunk: str) -> bool:
@@ -71,7 +71,7 @@ class ChunkAccumulator:
         return "".join(self._parts)
 
 
-def extract_csrf_token(html: str) -> Optional[str]:
+def extract_csrf_token(html: str) -> str | None:
     """Extract the CSRF token from a page's HTML.
 
     Runs a single regex over the streamed HTML fragment, so the caller only
@@ -87,7 +87,7 @@ def extract_csrf_token(html: str) -> Optional[str]:
     return match.group(1) if match else None
 
 
-def extract_locale_from_html(html: str) -> Optional[str]:
+def extract_locale_from_html(html: str) -> str | None:
     """Extract the market locale from the landing page's ``<html lang>`` tag.
 
     Args:
@@ -101,7 +101,7 @@ def extract_locale_from_html(html: str) -> Optional[str]:
     return match.group(1) if match else None
 
 
-def _build_og_re(tag: str) -> List[re.Pattern]:
+def _build_og_re(tag: str) -> list[re.Pattern]:
     """Build compiled regexes for an OpenGraph meta tag.
 
     Returns two patterns to handle both attribute orders:
@@ -130,14 +130,14 @@ def _build_og_re(tag: str) -> List[re.Pattern]:
     ]
 
 
-_OG_RE: Dict[str, List[re.Pattern]] = {
+_OG_RE: dict[str, list[re.Pattern]] = {
     OgField.DESCRIPTION: _build_og_re("og:description"),
     OgField.URL: _build_og_re("og:url"),
     OgField.IMAGE: _build_og_re("og:image"),
 }
 
 
-def _extract_og(html: str, field: str) -> Optional[str]:
+def _extract_og(html: str, field: str) -> str | None:
     """Extract and unescape an OG tag value from HTML.
 
     Tries multiple regex patterns to handle different attribute orders.
@@ -160,8 +160,8 @@ def _extract_og(html: str, field: str) -> Optional[str]:
 
 
 def parse_item_page(
-    item_id: str, html: str, fields: Optional[List[str]] = None
-) -> Dict[str, Any]:
+    item_id: str, html: str, fields: list[str] | None = None
+) -> dict[str, Any]:
     """Extract item metadata from OpenGraph meta tags in an item page.
 
     Always returns a dict containing ``id``. Additional fields are populated
@@ -181,7 +181,7 @@ def parse_item_page(
     if fields is None:
         fields = list(OgField)
 
-    result: Dict[str, Any] = {"id": item_id}
+    result: dict[str, Any] = {"id": item_id}
 
     description = _extract_og(html, OgField.DESCRIPTION)
     if description is None:
