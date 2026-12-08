@@ -6,7 +6,7 @@ jscpd:ignore-start
 
 **vinted_scraper** is a Python package for scraping the Vinted marketplace. It supports both synchronous and asynchronous operations with automatic cookie management and typed responses.
 
-- **Language**: Python (supports 3.8 – 3.14)
+- **Language**: Python (supports 3.10 – 3.14)
 - **Development Python version**: 3.14 (see `.python-version`)
 - **Package manager**: [uv](https://github.com/astral-sh/uv)
 - **Build tool**: `uv_build`
@@ -17,16 +17,16 @@ jscpd:ignore-start
 
 All common tasks are available via the Makefile. Run `make help` for a quick reference.
 
-| Command         | Description                                                           |
-| --------------- | --------------------------------------------------------------------- |
-| `make test`     | Run all unit tests (`uv run python -m unittest discover`)             |
-| `make coverage` | Run tests with coverage report (source, XML, terminal)                |
-| `make fmt`      | Format code: `no_implicit_optional`, `black`, `isort --profile black` |
-| `make lint`     | Run Super Linter via Docker (comprehensive static analysis)           |
-| `make build`    | Compile the library (`uv build`)                                      |
-| `make docs`     | Generate API documentation with `pdoc`                                |
-| `make clean`    | Remove build artifacts, coverage files, docs                          |
-| `make all`      | Run `fmt`, `lint`, and `coverage` in sequence                         |
+| Command         | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `make test`     | Run all unit tests (`uv run python -m unittest discover`)   |
+| `make coverage` | Run tests with coverage report (source, XML, terminal)      |
+| `make fmt`      | Format code: `black`, `isort --profile black`               |
+| `make lint`     | Run Super Linter via Docker (comprehensive static analysis) |
+| `make build`    | Compile the library (`uv build`)                            |
+| `make docs`     | Generate API documentation with `pdoc`                      |
+| `make clean`    | Remove build artifacts, coverage files, docs                |
+| `make all`      | Run `fmt`, `lint`, and `coverage` in sequence               |
 
 ### Setup
 
@@ -58,9 +58,8 @@ make fmt
 
 Runs in order:
 
-1. `no_implicit_optional` — rewrites implicit `Optional` types
-2. `black` — code formatter
-3. `isort --profile black` — import sorter (black-compatible)
+1. `black` — code formatter
+2. `isort --profile black` — import sorter (black-compatible)
 
 ### Linting
 
@@ -247,7 +246,7 @@ examples/
 
 ## CI/CD
 
-- **Tests**: Run on every push/PR across Python 3.8–3.14 matrix (`uv run --locked python -m unittest discover`)
+- **Tests**: Run on every push/PR across Python 3.10–3.14 matrix (`uv run --locked python -m unittest discover`)
 - **Linting**: Super Linter on push to main and PRs
 - **Coverage**: Separate workflow generates coverage reports
 - **Docs**: Auto-generated with `pdoc`

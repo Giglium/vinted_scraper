@@ -13,7 +13,7 @@ async def main() -> None:
     # Define search parameters
     params = {"search_text": "board games"}
 
-    # Perform async search - returns List[VintedItem]
+    # Perform async search - returns list[VintedItem]
     items = await scraper.search(params)
 
     # Enrich first item with description from the item page

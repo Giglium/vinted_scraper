@@ -32,7 +32,7 @@ The package offers the following methods:
 > | ------ | -------- | --------- | ---------------------------------------------- |
 > | params | optional | Dict      | Query parameters like the pagination and so on |
 
-**Returns:** `List[VintedItem]` (VintedScraper) or `Dict[str, Any]` (VintedWrapper)
+**Returns:** `list[VintedItem]` (VintedScraper) or `dict[str, Any]` (VintedWrapper)
 
 </details>
 
@@ -46,9 +46,9 @@ The package offers the following methods:
 > | name   | type     | data type | description                                      |
 > | ------ | -------- | --------- | ------------------------------------------------ |
 > | id     | required | str       | The unique identifier of the item to retrieve    |
-> | fields | optional | List[str] | OG fields to extract (defaults to all available) |
+> | fields | optional | list[str] | OG fields to extract (defaults to all available) |
 
-**Returns:** `Optional[VintedItem]` (VintedScraper) or `Optional[Dict[str, Any]]` (VintedWrapper) — the metadata (e.g. `result["description"]`), or `None` if the page has no description.
+**Returns:** `VintedItem | None` (VintedScraper) or `dict[str, Any] | None` (VintedWrapper) — the metadata (e.g. `result["description"]`), or `None` if the page has no description.
 
 </details>
 
@@ -57,11 +57,11 @@ The package offers the following methods:
 
 **Parameters**
 
-> | name    | type     | data type       | description                       |
-> | ------- | -------- | --------------- | --------------------------------- |
-> | user_id | required | Union[int, str] | The unique identifier of the user |
+> | name    | type     | data type  | description                       |
+> | ------- | -------- | ---------- | --------------------------------- |
+> | user_id | required | int \| str | The unique identifier of the user |
 
-**Returns:** `VintedUser` (VintedScraper) or `Dict[str, Any]` (VintedWrapper)
+**Returns:** `VintedUser` (VintedScraper) or `dict[str, Any]` (VintedWrapper)
 
 </details>
 
@@ -76,7 +76,7 @@ The package offers the following methods:
 > | params       | optional | Dict      | Query parameters like the pagination and so on |
 > | api_endpoint | optional | bool      | Route to the `api.` host (default: `False`)    |
 
-**Returns:** `VintedJsonModel` (VintedScraper) or `Dict[str, Any]` (VintedWrapper)
+**Returns:** `VintedJsonModel` (VintedScraper) or `dict[str, Any]` (VintedWrapper)
 
 </details>
 

@@ -4,7 +4,14 @@
 
 import unittest
 
-from src.vinted_scraper.models import VintedBrand, VintedImage, VintedItem, VintedUser
+from src.vinted_scraper.models import (
+    VintedBrand,
+    VintedImage,
+    VintedItem,
+    VintedSession,
+    VintedUser,
+)
+from src.vinted_scraper.models._item import _parse_price, _parse_price_with_currency
 
 from .utils import read_data_from_file
 
@@ -199,6 +206,44 @@ class TestVintedModels(unittest.TestCase):
         data = {"id": TEST_ITEM_ID, "service_fee": {"currency": "EUR"}}
         item = VintedItem(json_data=data)
         self.assertIsNone(item.service_fee)
+
+    def test_parse_price_variants(self):
+        """_parse_price converts supported shapes and returns None otherwise."""
+        cases = [
+            ({"amount": "12.5"}, 12.5),
+            (7, 7.0),
+            (2.5, 2.5),
+            ("3.25", 3.25),
+            ("invalid", None),
+            ({"currency": "EUR"}, None),
+            (None, None),
+            ([1], None),
+        ]
+        for value, expected in cases:
+            with self.subTest(value=value):
+                self.assertEqual(_parse_price(value), expected)
+
+    def test_parse_price_with_currency_variants(self):
+        """_parse_price_with_currency returns (price, currency) or (None, None)."""
+        cases = [
+            ({"amount": "9", "currency_code": "EUR"}, (9.0, "EUR")),
+            ({"amount": "9"}, (9.0, None)),
+            (4, (4.0, None)),
+            ("1.5", (1.5, None)),
+            ("invalid", (None, None)),
+            ({"currency_code": "EUR"}, (None, None)),
+            (None, (None, None)),
+        ]
+        for value, expected in cases:
+            with self.subTest(value=value):
+                self.assertEqual(_parse_price_with_currency(value), expected)
+
+    def test_vinted_session_uses_slots(self):
+        """VintedSession is slotted: no __dict__ and no ad-hoc attributes."""
+        session = VintedSession(cookies={"a": "b"})
+        self.assertFalse(hasattr(session, "__dict__"))
+        with self.assertRaises(AttributeError):
+            session.unexpected = 1  # type: ignore[attr-defined]
 
 
 if __name__ == "__main__":

@@ -1,10 +1,9 @@
 """Vinted session identity model."""
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional
 
 
-@dataclass
+@dataclass(slots=True)
 class VintedSession:
     """The identity needed to authenticate Vinted API calls.
 
@@ -25,10 +24,10 @@ class VintedSession:
         locale: Market locale tag (e.g. ``"cs-CZ"``)
     """
 
-    cookies: Dict[str, str] = field(default_factory=dict)
-    csrf_token: Optional[str] = None
-    anon_id: Optional[str] = None
-    locale: Optional[str] = None
+    cookies: dict[str, str] = field(default_factory=dict)
+    csrf_token: str | None = None
+    anon_id: str | None = None
+    locale: str | None = None
 
     def is_empty(self) -> bool:
         """Return whether no identity part is set.

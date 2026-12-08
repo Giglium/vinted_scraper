@@ -4,8 +4,8 @@
 Mock utils
 """
 
-from typing import Final, Optional
-from unittest.mock import AsyncMock, MagicMock
+from typing import Final
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.vinted_scraper.models import VintedSession
 from src.vinted_scraper.utils import (
@@ -31,8 +31,8 @@ ANON_ID_VALUE: Final = "anon-123"
 
 def make_session(
     cookie: bool = True,
-    csrf_token: Optional[str] = None,
-    anon_id: Optional[str] = None,
+    csrf_token: str | None = None,
+    anon_id: str | None = None,
 ) -> VintedSession:
     """Build a VintedSession for constructing wrappers in tests.
 
@@ -246,6 +246,25 @@ def setup_async_mock_cookie_stream(
     response.headers = {ANON_ID_HEADER: ANON_ID_VALUE} if headers is None else headers
     response.cookies = {SESSION_COOKIE_NAME: COOKIE_VALUE} if with_cookie else {}
     return _install_async_stream(mock_client, response, [html] if html else [])
+
+
+class ClientPatchMixin:  # pylint: disable=too-few-public-methods
+    """Patch the httpx client class for every test in a ``TestCase``.
+
+    Set ``client_target`` to the dotted path of the client to patch (e.g.
+    ``"src.vinted_scraper._wrapper.httpx.Client"``). The mock is exposed as
+    ``self.mock_client`` and stopped automatically after each test.
+    """
+
+    client_target: str
+    mock_client: MagicMock
+
+    def setUp(self) -> None:  # pylint: disable=invalid-name
+        """Start the client patcher."""
+        super().setUp()  # type: ignore[misc]
+        patcher = patch(self.client_target)
+        self.mock_client = patcher.start()
+        self.addCleanup(patcher.stop)  # type: ignore[attr-defined]
 
 
 # jscpd:ignore-end

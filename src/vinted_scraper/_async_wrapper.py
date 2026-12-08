@@ -5,7 +5,7 @@
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import httpx
 
@@ -63,11 +63,11 @@ class AsyncVintedWrapper(BaseVintedWrapper):
     async def create(
         cls,
         baseurl: str,
-        user_agent: Optional[str] = None,
-        config: Optional[Dict] = None,
-        cookie_names: Optional[List[str]] = None,
-        session: Optional[VintedSession] = None,
-        locale: Optional[str] = None,
+        user_agent: str | None = None,
+        config: dict[str, Any] | None = None,
+        cookie_names: list[str] | None = None,
+        session: VintedSession | None = None,
+        locale: str | None = None,
     ):
         """Factory method to create an AsyncVintedWrapper instance.
 
@@ -142,8 +142,8 @@ class AsyncVintedWrapper(BaseVintedWrapper):
     @staticmethod
     async def fetch_session(
         client: httpx.AsyncClient,
-        headers: Dict,
-        cookie_names: List[str],
+        headers: dict[str, str],
+        cookie_names: list[str],
         retries: int = DEFAULT_RETRIES,
     ) -> VintedSession:
         """Fetch the full session identity from Vinted's landing page (async).
@@ -181,8 +181,8 @@ class AsyncVintedWrapper(BaseVintedWrapper):
 
     @staticmethod
     async def _stream_until(
-        client: httpx.AsyncClient, url: str, headers: Dict, stop_marker: str
-    ) -> Tuple[str, httpx.Response]:
+        client: httpx.AsyncClient, url: str, headers: dict[str, str], stop_marker: str
+    ) -> tuple[str, httpx.Response]:
         """Stream ``url``, reading only up to ``stop_marker``.
 
         Shared by :meth:`item` (stops at ``</head>``) and the session fetch
@@ -209,7 +209,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
                 await response.aread()
         return acc.text, response
 
-    async def search(self, params: Optional[Dict] = None) -> Dict[str, Any]:
+    async def search(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """Search for items on Vinted asynchronously.
 
         Args:
@@ -233,7 +233,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
             self._search_endpoint(), params=params, api_endpoint=True
         )
 
-    async def get_user(self, user_id: Union[int, str]) -> Dict[str, Any]:
+    async def get_user(self, user_id: int | str) -> dict[str, Any]:
         """Read a user's profile.
 
         Args:
@@ -246,8 +246,8 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         return await self.curl(self._user_endpoint(user_id), api_endpoint=False)
 
     async def item(
-        self, item_id: str, fields: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, item_id: str, fields: list[str] | None = None
+    ) -> dict[str, Any]:
         """Read item metadata from the public item page (HTML), asynchronously.
 
         The JSON item endpoint (``/api/v2/items/{id}/details``) is blocked by the
@@ -290,11 +290,11 @@ class AsyncVintedWrapper(BaseVintedWrapper):
     async def curl(
         self,
         endpoint: str,
-        params: Optional[Dict] = None,
+        params: dict[str, Any] | None = None,
         *,
         api_endpoint: bool = False,
         _retries: int = 0,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Send an async HTTP GET request to a relative Vinted API endpoint.
 
         The ``endpoint`` is always relative and is concatenated with the chosen

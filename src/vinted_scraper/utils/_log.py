@@ -3,7 +3,7 @@
 
 import logging
 from logging import Logger
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import urlencode
 
 __all__ = [
@@ -27,9 +27,9 @@ def log_constructor(
     log: Logger,
     self: object,
     baseurl: str,
-    user_agent: Optional[str],
-    session: Optional[object],
-    config: Optional[Dict],
+    user_agent: str | None,
+    session: object | None,
+    config: dict[str, Any] | None,
 ) -> None:
     """Logs initialization of VintedScraper/VintedWrapper.
 
@@ -81,7 +81,7 @@ def log_refresh_cookie(log: Logger) -> None:
     log.debug("Refreshing session cookie")
 
 
-def log_search(log: Logger, params: Optional[Dict]) -> None:
+def log_search(log: Logger, params: dict[str, Any] | None) -> None:
     """Logs search() method call with parameters.
 
     Args:
@@ -101,7 +101,7 @@ def log_user(log: Logger, user_id: Any) -> None:
     log.debug("Calling get_user(user_id=%s)", user_id)
 
 
-def log_item(log: Logger, item_id: str, fields: Optional[List[str]]) -> None:
+def log_item(log: Logger, item_id: str, fields: list[str] | None) -> None:
     """Logs item() method call with item ID and fields.
 
     Args:
@@ -112,7 +112,7 @@ def log_item(log: Logger, item_id: str, fields: Optional[List[str]]) -> None:
     log.debug("Calling item(item_id=%s, fields=%s)", item_id, fields)
 
 
-def _build_curl_command(url: str, headers: Dict[str, str]) -> str:
+def _build_curl_command(url: str, headers: dict[str, str]) -> str:
     """Builds executable curl command from request details.
 
     Args:
@@ -135,8 +135,8 @@ def log_curl_request(
     log: Logger,
     base_url: str,
     endpoint: str,
-    headers: Dict[str, str],
-    params: Optional[Dict],
+    headers: dict[str, str],
+    params: dict[str, Any] | None,
 ) -> None:
     """Logs detailed HTTP request with reproducible curl command.
 
@@ -163,7 +163,7 @@ def log_curl_response(
     endpoint: str,
     status_code: int,
     headers: Any,
-    body: Optional[str] = None,
+    body: str | None = None,
 ) -> None:
     """Logs detailed HTTP response with status, headers, and body.
 
@@ -208,7 +208,7 @@ def log_cookie_retry(log: Logger, status_code: int) -> None:
 
 
 def log_cookie_fetch_failed(
-    log: Logger, status_code: Optional[int], attempt: int, retries: int
+    log: Logger, status_code: int | None, attempt: int, retries: int
 ) -> None:
     """Logs failed cookie fetch attempt.
 

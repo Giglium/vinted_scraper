@@ -5,7 +5,7 @@
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import httpx
 
@@ -100,8 +100,8 @@ class VintedWrapper(BaseVintedWrapper):
     @staticmethod
     def fetch_session(
         client: httpx.Client,
-        headers: Dict,
-        cookie_names: List[str],
+        headers: dict[str, str],
+        cookie_names: list[str],
         retries: int = DEFAULT_RETRIES,
     ) -> VintedSession:
         """Fetch the full session identity from Vinted's landing page.
@@ -139,8 +139,8 @@ class VintedWrapper(BaseVintedWrapper):
 
     @staticmethod
     def _stream_until(
-        client: httpx.Client, url: str, headers: Dict, stop_marker: str
-    ) -> Tuple[str, httpx.Response]:
+        client: httpx.Client, url: str, headers: dict[str, str], stop_marker: str
+    ) -> tuple[str, httpx.Response]:
         """Stream ``url``, reading only up to ``stop_marker``.
 
         Shared by :meth:`item` (stops at ``</head>``) and the session fetch
@@ -167,7 +167,7 @@ class VintedWrapper(BaseVintedWrapper):
                 response.read()
         return acc.text, response
 
-    def search(self, params: Optional[Dict] = None) -> Dict[str, Any]:
+    def search(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """Search for items on Vinted.
 
         Args:
@@ -189,7 +189,7 @@ class VintedWrapper(BaseVintedWrapper):
         log_search(_log, params)
         return self.curl(self._search_endpoint(), params=params, api_endpoint=True)
 
-    def get_user(self, user_id: Union[int, str]) -> Dict[str, Any]:
+    def get_user(self, user_id: int | str) -> dict[str, Any]:
         """Read a user's profile.
 
         Args:
@@ -201,7 +201,7 @@ class VintedWrapper(BaseVintedWrapper):
         log_user(_log, user_id)
         return self.curl(self._user_endpoint(user_id), api_endpoint=False)
 
-    def item(self, item_id: str, fields: Optional[List[str]] = None) -> Dict[str, Any]:
+    def item(self, item_id: str, fields: list[str] | None = None) -> dict[str, Any]:
         """Read item metadata from the public item page (HTML).
 
         The JSON item endpoint (``/api/v2/items/{id}/details``) is blocked by the
@@ -244,11 +244,11 @@ class VintedWrapper(BaseVintedWrapper):
     def curl(
         self,
         endpoint: str,
-        params: Optional[Dict] = None,
+        params: dict[str, Any] | None = None,
         *,
         api_endpoint: bool = False,
         _retries: int = 0,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Send a custom HTTP GET request to a relative Vinted API endpoint.
 
         The ``endpoint`` is always relative and is concatenated with the chosen

@@ -4,10 +4,9 @@ Filesystem utils
 
 import json
 import os
-from typing import Dict
 
 
-def read_data_from_file(filename: str) -> Dict:
+def read_data_from_file(filename: str) -> dict:
     """
     Read the json file from the samples' folder and it return it as Dict
     """

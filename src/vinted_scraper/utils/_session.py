@@ -7,7 +7,9 @@ they never touch instance state: they only turn a landing-page response into a
 """
 
 import logging
-from typing import List, NoReturn
+from typing import NoReturn
+
+import httpx
 
 from ..models import VintedSession
 from ._constants import RETRY_BASE_SLEEP
@@ -28,7 +30,9 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-def build_session(response, html: str, cookie_names: List[str]) -> VintedSession:
+def build_session(
+    response: httpx.Response, html: str, cookie_names: list[str]
+) -> VintedSession:
     """Build a ``VintedSession`` from a the landing-page response.
 
     Bundles the cookies (from the response), the anonymous id (from the
@@ -63,7 +67,9 @@ def build_session(response, html: str, cookie_names: List[str]) -> VintedSession
     return session
 
 
-def handle_session_failure(response, attempt: int, retries: int) -> float:
+def handle_session_failure(
+    response: httpx.Response, attempt: int, retries: int
+) -> float:
     """Log a failed session attempt and return the sleep duration.
 
     Args:
@@ -80,7 +86,9 @@ def handle_session_failure(response, attempt: int, retries: int) -> float:
     return sleep_time
 
 
-def raise_session_error(base_url, response) -> NoReturn:
+def raise_session_error(
+    base_url: str | httpx.URL, response: httpx.Response | None
+) -> NoReturn:
     """Raise after all session-fetch retries are exhausted.
 
     Args:

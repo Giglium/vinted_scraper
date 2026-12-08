@@ -3,7 +3,6 @@
 """Tests for misc utility functions."""
 
 import unittest
-from unittest.mock import patch
 
 from src.vinted_scraper.models._og_field import OgField
 from src.vinted_scraper.utils import (
@@ -279,21 +278,6 @@ class TestMiscUtils(unittest.TestCase):
         result = [acc.add(char) for char in "xxCSRF_TOKEN"]
         self.assertTrue(result[-1])
         self.assertFalse(any(result[:-1]))
-
-    def test_load_agents_fallback_path(self):
-        """Test _load_agents uses os.path fallback when sys.version_info < (3, 9)."""
-        _load_agents.cache_clear()
-        with patch("src.vinted_scraper.utils._user_agent.sys") as mock_sys:
-            mock_sys.version_info = (3, 8, 0)
-            _load_agents.cache_clear()
-            agents = _load_agents()
-            self.assertIsInstance(agents, list)
-            self.assertGreater(len(agents), 0)
-            for agent in agents:
-                self.assertIn("ua", agent)
-
-        # Restore cache state
-        _load_agents.cache_clear()
 
     def test_parse_item_page_extracts_all_og_fields(self):
         """parse_item_page returns title, description, url and image from og tags."""

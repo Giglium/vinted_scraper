@@ -153,7 +153,7 @@ The project uses a Makefile to simplify common development tasks. Here are the a
 - **`make test`** - Run all unit tests
 - **`make coverage`** - Run tests with coverage report (generates HTML report in `htmlcov/`)
 - **`make quickstarts`** - Run example scripts that interact directly with the Vinted API
-- **`make fmt`** - Format Python code using `black`, `isort`, and `no_implicit_optional`
+- **`make fmt`** - Format Python code using `black` and `isort`
 - **`make lint`** - Run Super Linter (requires Docker) for comprehensive code analysis
 
 ##### GitHub Actions (Local Testing with act)
