@@ -4,6 +4,7 @@
 Additional test cases for edge cases and error scenarios
 """
 
+import logging
 import unittest
 
 from src.vinted_scraper import VintedScraper, VintedWrapper
@@ -66,6 +67,36 @@ class TestVintedWrapperEdgeCases(ClientPatchMixin, unittest.TestCase):
         wrapper = VintedWrapper(BASE_URL, make_session())
         result = wrapper.curl("/test", {"query": "test&special=chars"})
         self.assertEqual(result, {"success": True})
+
+    def test_curl_rejects_non_relative_endpoints(self):
+        """curl must not send requests to another host"""
+        setup_mock_get(self.mock_client, {"success": True})
+        wrapper = VintedWrapper(BASE_URL, make_session())
+
+        for endpoint in (
+            "https://evil.com",
+            "//evil.com",
+            "evil.com",
+            "/a\\b",
+            "/a://b",
+        ):
+            with self.subTest(endpoint=endpoint):
+                with (
+                    self.assertRaises(RuntimeError) as ctx,
+                    self.assertLogs(level=logging.ERROR),
+                ):
+                    wrapper.curl(endpoint)
+                self.assertIn("is not a valid endpoint", str(ctx.exception))
+                self.assertIn(endpoint, str(ctx.exception))
+
+        self.mock_client.return_value.get.assert_not_called()
+
+    def test_curl_accepts_relative_endpoint(self):
+        """A plain relative path is accepted"""
+        setup_mock_get(self.mock_client, {"success": True})
+
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        self.assertEqual(wrapper.curl("/ok/path"), {"success": True})
 
     def test_multiple_401_retries_then_success(self):
         """Test multiple 401 responses before success.
@@ -133,9 +164,8 @@ class TestVintedWrapperEdgeCases(ClientPatchMixin, unittest.TestCase):
         api.get.side_effect = RuntimeError("Network error")
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertRaises(RuntimeError):
-            with wrapper:
-                wrapper.search({})
+        with self.assertRaises(RuntimeError), wrapper:
+            wrapper.search({})
 
         site.close.assert_called_once()
         api.close.assert_called_once()
