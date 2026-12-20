@@ -8,6 +8,7 @@ import logging
 import unittest
 
 from src.vinted_scraper import VintedScraper, VintedWrapper
+from src.vinted_scraper.errors import VintedValidationError
 from src.vinted_scraper.utils import SESSION_COOKIE_NAME
 from tests.utils import (
     BASE_URL,
@@ -82,12 +83,13 @@ class TestVintedWrapperEdgeCases(ClientPatchMixin, unittest.TestCase):
         ):
             with self.subTest(endpoint=endpoint):
                 with (
-                    self.assertRaises(RuntimeError) as ctx,
+                    self.assertRaises(VintedValidationError) as ctx,
                     self.assertLogs(level=logging.ERROR),
                 ):
                     wrapper.curl(endpoint)
                 self.assertIn("is not a valid endpoint", str(ctx.exception))
                 self.assertIn(endpoint, str(ctx.exception))
+                self.assertEqual(ctx.exception.value, endpoint)
 
         self.mock_client.return_value.get.assert_not_called()
 

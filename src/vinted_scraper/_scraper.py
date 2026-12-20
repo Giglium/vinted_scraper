@@ -64,7 +64,8 @@ class VintedScraper(VintedWrapper):
             A VintedItem built from the page metadata. Always contains ``id``.
 
         Raises:
-            RuntimeError: If the item page cannot be fetched (non-200 status).
+            VintedHTTPError: If the item page cannot be fetched (non-200 status).
+            VintedNetworkError: If the request fails without a response.
         """
         data = super().item(item_id, fields)
         return VintedItem(json_data=data)
@@ -94,7 +95,8 @@ class VintedScraper(VintedWrapper):
             The same VintedItem instance with ``description`` populated.
 
         Raises:
-            RuntimeError: If the item page cannot be fetched (non-200 status).
+            VintedHTTPError: If the item page cannot be fetched (non-200 status).
+            VintedNetworkError: If the request fails without a response.
         """
         data = super().item(str(item.id), [OgField.DESCRIPTION])
         if OgField.DESCRIPTION in data:
@@ -121,7 +123,8 @@ class VintedScraper(VintedWrapper):
             VintedJsonModel containing the JSON response.
 
         Raises:
-            RuntimeError: If the request fails or returns a non-200 status code.
+            VintedHTTPError: If the request returns a non-200 status code.
+            VintedNetworkError: If the request fails without a response.
         """
         response = super().curl(
             endpoint, params, api_endpoint=api_endpoint, _retries=_retries

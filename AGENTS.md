@@ -100,6 +100,17 @@ Runs [Super Linter](https://github.com/super-linter/super-linter) v8.6.0 inside 
         │   logic: validation, │
         │   headers, retry,    │
         │   cookie handling)   │
+        │  _session.py         │
+        │  (session fetch)     │
+        └──────────────────────┘
+                   │
+                   ▼
+        ┌──────────────────────┐
+        │    errors/           │
+        │  VintedError         │
+        │  VintedHTTPError     │
+        │  VintedNetworkError  │
+        │  VintedValidationErr │
         └──────────────────────┘
                    │
                    ▼
@@ -127,6 +138,8 @@ Runs [Super Linter](https://github.com/super-linter/super-linter) v8.6.0 inside 
         │  VintedSession       │
         └──────────────────────┘
 ```
+
+Imports only point down this diagram: `errors` imports `utils`, `utils` imports `models`, and `models` imports nothing internal. Keep it that way to avoid circular imports: a module that needs `errors` (like `_session.py`) must live above `utils`, not inside it.
 
 ### Key Architectural Choices
 
@@ -159,7 +172,7 @@ Runs [Super Linter](https://github.com/super-linter/super-linter) v8.6.0 inside 
    - A fetch happens only when `_needs_session()` is true, i.e. no session was passed or `VintedSession.is_empty()`; passing any identity part skips it
    - A landing-page fetch only accepts a `200` response whose resulting session `is_usable()` (has both cookies and an anonymous ID). A `200` that hands over an unusable identity is treated as a failure: it falls through to the backoff/retry loop rather than being returned, so an anti-bot page that returns `200` without them does not silently produce a broken wrapper
    - **CSRF token is not auto-fetched.** The API currently accepts calls without it, so `build_session()` skips parsing it out of the page HTML. It stays a supported `VintedSession` field (sent when set, and a caller may supply one), and the extraction machinery (`utils/_html.py::extract_csrf_token`, `CSRF_MARKER`) is kept so it can be re-enabled by a one-line change in `build_session()`
-   - `build_session()` (in `utils/_session.py`) is the single place that assembles a `VintedSession` from a landing-page response and logs a `warning` for each **fetched** part the page did not hand over (cookies, anon ID, and the `locale` read from `<html lang>`). The `VintedSession` model itself is silent on construction, so a caller-supplied partial session (allowed to be incomplete) does not warn
+   - `build_session()` (in `_session.py`) is the single place that assembles a `VintedSession` from a landing-page response and logs a `warning` for each **fetched** part the page did not hand over (cookies, anon ID, and the `locale` read from `<html lang>`). The `VintedSession` model itself is silent on construction, so a caller-supplied partial session (allowed to be incomplete) does not warn
    - **Market locale.** Vinted serves one host per market and stamps that market's `language-REGION` tag on the landing page's `<html lang>` (e.g. `nl-NL`, `cs-CZ`); that tag is exactly the value the APIs `Locale` header expects.
      `build_session()` reads it (`utils/_html.py::extract_locale_from_html`) into `VintedSession.locale`, so it round-trips when a caller reuses `session=previous.session`.
      The `Locale` sent on each request is resolved by `BaseVintedWrapper._locale()`, most specific first: the constructor `locale=` override → the current session's `locale` → a best-effort guess from the base URL (`utils/_headers.py::locale_from_base_url`, full tags, defaulting to `en-US`). Resolved per call, so a session refresh is reflected immediately.
@@ -167,7 +180,7 @@ Runs [Super Linter](https://github.com/super-linter/super-linter) v8.6.0 inside 
    - **Intentional design:** `VintedSession` keeps its `cookies`, `csrf_token` and `anon_id` in its `repr` even though they are secrets. This is deliberate: the library exists to expose the identity so callers can inspect, persist and reuse it (`session=previous.session`). Hiding the values would work against that. Callers are responsible for not leaking a session `repr` into untrusted logs
    - Automatic on construction (sync) or via `create()` (async)
    - On HTTP 401, the wrapper transparently refreshes the session and retries
-   - Exponential backoff on failures (`RETRY_BASE_SLEEP ** attempt`)
+   - Exponential backoff on failures (`RETRY_BASE_SLEEP ** attempt`), except a landing-page `429`: retrying a rate limit only extends it, so the fetch stops at once and raises `VintedHTTPError` (its `retry_after` tells the caller how long to wait)
 
 6. **Streamed page reads (OpenGraph, locale + CSRF)**
    - The JSON item endpoint (`/api/v2/items/{id}/details`) is blocked by anti-bot protection, so `item()` reads OpenGraph `<meta>` tags from the public item page `<head>`
@@ -202,6 +215,13 @@ src/vinted_scraper/
 ├── _async_wrapper.py        # Async wrapper (site + api httpx.AsyncClient)
 ├── _scraper.py              # Sync scraper (typed models)
 ├── _async_scraper.py        # Async scraper (typed models)
+├── _session.py             # Session fetch helpers (build_session, failure/backoff, raise_session_error)
+├── errors/
+│   ├── __init__.py          # Error exports
+│   ├── _base.py             # VintedError (RuntimeError subclass, logs itself on creation)
+│   ├── _http_error.py       # VintedHTTPError (carries the failed response)
+│   ├── _network_error.py    # VintedNetworkError (wraps httpx.RequestError)
+│   └── _validation_error.py # VintedValidationError (rejected base URL / endpoint)
 ├── models/
 │   ├── __init__.py          # Model exports
 │   ├── _json_model.py       # Base model class
@@ -217,7 +237,7 @@ src/vinted_scraper/
 │   ├── _constants.py        # API paths, hosts, timeouts, status codes
 │   ├── _headers.py          # URL validation, host routing, HTTP headers
 │   ├── _html.py             # HTML head parsing (OpenGraph tags, <html lang> locale, CSRF token)
-│   ├── _httpx.py            # httpx config, cookie and anon-id extraction
+│   ├── _httpx.py            # httpx config, cookie and anon-id extraction, Retry-After parsing
 │   ├── _log.py              # Structured logging helpers
 │   ├── _user_agent.py       # User agent loading and selection
 │   └── agents.json          # User agent list (auto-updated)
@@ -231,6 +251,7 @@ tests/
 ├── test_wrapper.py          # Sync wrapper + scraper tests
 ├── test_async_wrapper.py    # Async wrapper + scraper tests
 ├── test_wrapper_edge_cases.py
+├── test_errors.py           # errors package + session error messages
 ├── test_json_model.py
 ├── test_models.py
 ├── test_utils_httpx.py
@@ -259,7 +280,10 @@ examples/
 - Docstrings: Google style (Args/Returns/Raises sections)
 - Type hints: Full annotations, `typing.Final` for constants
 - Naming: private modules prefixed with `_`, public exports in `__all__`
-- Error handling: `RuntimeError` for unrecoverable API/network errors
+- Error handling: raise a subclass of `VintedError` (`errors/`, itself a `RuntimeError` subclass, exported from the package root), never a bare `RuntimeError`. Errors log their own message at `ERROR` on creation (via `utils/_log.py::log_error`), so raise sites must not log it again
+  - `VintedHTTPError`: unexpected HTTP response, or a `200` whose body is not valid JSON (e.g. an anti-bot HTML page) or not a JSON object (so `curl()` really returns a `dict`). Exposes `status_code`, `headers`, `retry_after` (seconds, via `utils/_httpx.py::parse_retry_after`), `is_challenge` (Cloudflare `cf-mitigated: challenge`), `body`, `endpoint` and the raw `response`
+  - `VintedNetworkError`: the request failed without a response (any `httpx.RequestError`: timeout, connection, decoding, too many redirects), with the httpx error as `__cause__`. Every I/O call (`client.get`, `client.stream`) runs inside `BaseVintedWrapper._request_errors(endpoint)`, so no raw httpx exception reaches the caller
+  - `VintedValidationError`: a caller-supplied value rejected before any request (invalid `baseurl`, invalid `curl()` endpoint). Exposes the rejected `value`
 - Logging: Structured via dedicated `_log.py` helpers, one logger per module
 - Imports: absolute from `src.vinted_scraper` in tests, relative within the package
 - URL validation: `baseurl` must match `^https://(www\.)?[\w.-]+\.\w{2,}$` (HTTPS enforced, `www.` optional, no path/port/query allowed). It is then normalized to its `www.` site form, and the `api.` host is derived from it

@@ -1,5 +1,9 @@
-"""HTTP utilities for httpx client configuration and cookie handling."""
+"""HTTP utilities for httpx client configuration, cookie and header handling."""
 
+import math
+import time
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
@@ -7,9 +11,10 @@ import httpx
 from ._constants import ANON_ID_HEADER, DEFAULT_TIMEOUT
 
 __all__ = [
-    "get_httpx_config",
-    "extract_cookie_from_response",
     "extract_anon_id_from_response",
+    "extract_cookie_from_response",
+    "get_httpx_config",
+    "parse_retry_after",
 ]
 
 
@@ -66,3 +71,29 @@ def extract_anon_id_from_response(response: httpx.Response) -> str | None:
         The trimmed anonymous id, or ``None`` if absent/empty.
     """
     return (response.headers.get(ANON_ID_HEADER) or "").strip() or None
+
+
+def parse_retry_after(value: str | None) -> int | None:
+    """Parse a ``Retry-After`` header value into seconds.
+
+    Args:
+        value: Raw header value: delay-seconds (``"30"``) or an HTTP date
+            (``"Wed, 21 Oct 2026 07:28:00 GMT"``).
+
+    Returns:
+        Seconds to wait (``0`` for a date in the past), or ``None`` when the
+        value is missing or cannot be parsed.
+    """
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        if value.isascii() and value.isdecimal():
+            return int(value)
+        date = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        # ValueError also covers int() past the max str-digits limit.
+        return None
+    if date.tzinfo is None:  # HTTP asctime dates are implicitly GMT.
+        date = date.replace(tzinfo=timezone.utc)
+    return max(0, math.ceil(date.timestamp() - time.time()))
