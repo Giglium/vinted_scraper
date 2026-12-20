@@ -314,6 +314,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         Raises:
             RuntimeError: If response status is not 200 or JSON parsing fails.
         """
+        self._validate_endpoint(endpoint)
         client = self._api_client if api_endpoint else self._client
         headers = self._build_curl_headers()
         log_curl_request(_log, str(client.base_url), endpoint, headers, params)

@@ -1,6 +1,7 @@
 """Base Vinted wrapper with shared logic for sync and async variants."""
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
@@ -25,6 +26,8 @@ from .utils import (
 )
 
 _log = logging.getLogger(__name__)
+
+_RELATIVE_ENDPOINT = re.compile(r"/(?!/)(?!.*://)[^\\]*", re.DOTALL)
 
 
 @dataclass
@@ -184,6 +187,28 @@ class BaseVintedWrapper:
         raise RuntimeError(
             f"Cannot perform API call to endpoint {endpoint}, error code: {status_code}"
         )
+
+    @staticmethod
+    def _validate_endpoint(endpoint: str) -> None:
+        """Ensure ``endpoint`` is a relative path that cannot change the host.
+
+        httpx replaces the client ``base_url`` when given an absolute URL or a
+        ``//host/path`` reference, which would send the Vinted cookies and
+        headers to another host.
+
+        Args:
+            endpoint: The endpoint passed to ``curl()``.
+
+        Raises:
+            RuntimeError: If the endpoint is not a relative path starting with
+                a single ``/``, or contains ``://`` or a backslash.
+        """
+        if not _RELATIVE_ENDPOINT.fullmatch(endpoint):
+            _log.error("Invalid endpoint rejected: %r", endpoint)
+            raise RuntimeError(
+                f"'{endpoint}' is not a valid endpoint, "
+                "it must be a relative path starting with a single '/'"
+            )
 
     # -- search / item helpers ------------------------------------------------
 

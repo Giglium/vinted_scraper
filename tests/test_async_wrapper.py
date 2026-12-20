@@ -349,6 +349,36 @@ class TestAsyncVintedWrapperEdgeCases(
         result = await wrapper.search(None)
         self.assertEqual(result, {"items": []})
 
+    async def test_curl_rejects_non_relative_endpoints(self):
+        """curl must not send requests to another host"""
+        setup_async_mock_get(self.mock_client, {"success": True})
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+
+        for endpoint in (
+            "https://evil.com",
+            "//evil.com",
+            "evil.com",
+            "/a\\b",
+            "/a://b",
+        ):
+            with self.subTest(endpoint=endpoint):
+                with (
+                    self.assertRaises(RuntimeError) as ctx,
+                    self.assertLogs(level=logging.ERROR),
+                ):
+                    await wrapper.curl(endpoint)
+                self.assertIn("is not a valid endpoint", str(ctx.exception))
+                self.assertIn(endpoint, str(ctx.exception))
+
+        self.mock_client.return_value.get.assert_not_called()
+
+    async def test_curl_accepts_relative_endpoint(self):
+        """A plain relative path is accepted"""
+        setup_async_mock_get(self.mock_client, {"success": True})
+
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+        self.assertEqual(await wrapper.curl("/ok/path"), {"success": True})
+
     async def test_multiple_401_retries_then_success(self):
         """Test multiple 401 responses before success"""
         self.mock_client.return_value.get = AsyncMock(
