@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 
 import httpx
-
 from src.vinted_scraper import VintedError as RootVintedError
 from src.vinted_scraper._session import raise_session_error
 from src.vinted_scraper.errors import (
@@ -60,7 +59,8 @@ class TestVintedHTTPError(unittest.TestCase):
     def test_logs_on_creation(self):
         """Creating the error logs its message at ERROR level."""
         with self.assertLogs("src.vinted_scraper.errors._base", "ERROR") as cm:
-            VintedHTTPError("boom", "/x")
+            error = VintedHTTPError("boom", "/x")
+        self.assertEqual(str(error), "boom")
         self.assertIn("boom", cm.output[0])
 
     def test_session_error_messages(self):
