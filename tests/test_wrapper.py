@@ -9,7 +9,6 @@ import unittest
 from unittest.mock import patch
 
 import httpx
-
 from src.vinted_scraper import VintedScraper, VintedWrapper
 from src.vinted_scraper.errors import (
     VintedHTTPError,
