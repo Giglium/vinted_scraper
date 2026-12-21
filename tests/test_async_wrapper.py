@@ -10,7 +10,6 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 import httpx
-
 from src.vinted_scraper import AsyncVintedScraper, AsyncVintedWrapper
 from src.vinted_scraper.errors import (
     VintedHTTPError,
