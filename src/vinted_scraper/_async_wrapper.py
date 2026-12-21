@@ -57,6 +57,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
 
     _client: httpx.AsyncClient = field(init=False, repr=False)
     _api_client: httpx.AsyncClient = field(init=False, repr=False)
+    _refresh_lock: asyncio.Lock = field(init=False, repr=False)
 
     @classmethod
     async def create(
@@ -115,29 +116,48 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         site_config, api_config = self._validate_and_init()
         self._client = httpx.AsyncClient(**site_config)
         self._api_client = httpx.AsyncClient(**api_config)
+        self._refresh_lock = asyncio.Lock()
 
-    async def refresh_session(self, retries: int = DEFAULT_RETRIES) -> VintedSession:
+    async def refresh_session(
+        self,
+        retries: int = DEFAULT_RETRIES,
+        *,
+        stale_session: VintedSession | None = None,
+    ) -> VintedSession:
         """Manually refresh the session cookie and API tokens.
+
+        Refreshes run one at a time. When ``stale_session`` is given and
+        ``self.session`` is no longer that object, another request already
+        replaced it: the current session is returned without fetching.
 
         Args:
             retries: Number of retry attempts (default: 3).
+            stale_session: The session a failed request was sent with. Leave
+                None to always refresh.
 
         Returns:
-            The ``VintedSession`` returned by :meth:`fetch_session`.
+            The current ``VintedSession``.
 
         Raises:
             VintedHTTPError: If the session cannot be fetched after all retries.
             VintedNetworkError: If the request fails without a response.
         """
-        log_refresh_cookie(_log)
-        session = await AsyncVintedWrapper.fetch_session(
-            self._client,
-            self._get_cookie_headers(),
-            self.cookie_names,
-            retries,
-        )
-        self.session = session
-        return session
+        async with self._refresh_lock:
+            if (
+                stale_session is not None
+                and self.session is not None
+                and self.session is not stale_session
+            ):
+                return self.session
+            log_refresh_cookie(_log)
+            session = await AsyncVintedWrapper.fetch_session(
+                self._client,
+                self._get_cookie_headers(),
+                self.cookie_names,
+                retries,
+            )
+            self.session = session
+            return session
 
     @staticmethod
     async def fetch_session(
@@ -330,6 +350,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         """
         self._validate_endpoint(endpoint)
         client = self._api_client if api_endpoint else self._client
+        stale_session = self.session
         headers = self._build_curl_headers()
         log_curl_request(_log, str(client.base_url), endpoint, headers, params)
 
@@ -345,7 +366,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
 
         if response.status_code == HTTP_UNAUTHORIZED and _retries < DEFAULT_RETRIES:
             log_cookie_retry(_log, response.status_code)
-            await self.refresh_session()
+            await self.refresh_session(stale_session=stale_session)
             return await self.curl(
                 endpoint, params, api_endpoint=api_endpoint, _retries=_retries + 1
             )

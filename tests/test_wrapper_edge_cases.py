@@ -5,10 +5,15 @@ Additional test cases for edge cases and error scenarios
 """
 
 import logging
+import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 from src.vinted_scraper import VintedScraper, VintedWrapper
 from src.vinted_scraper.errors import VintedValidationError
+from src.vinted_scraper.models import VintedSession
 from src.vinted_scraper.utils import SESSION_COOKIE_NAME
 from tests.utils import (
     BASE_URL,
@@ -248,3 +253,112 @@ class TestVintedWrapperEdgeCases(ClientPatchMixin, unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 # jscpd:ignore-end
+
+
+class TestVintedWrapperConcurrent401(ClientPatchMixin, unittest.TestCase):
+    """Concurrent 401s must trigger a single session refresh"""
+
+    client_target = "src.vinted_scraper._wrapper.httpx.Client"
+
+    def test_concurrent_401_refreshes_once(self):
+        """N threads failing with the same stale session fetch one new session"""
+        workers = 5
+        barrier = threading.Barrier(workers)
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="new")
+
+        def fake_get(*_args, headers=None, **_kwargs):
+            if COOKIE_VALUE in str(headers):
+                barrier.wait(timeout=5)  # every thread sees the 401 first
+                return create_mock(status_code=401, text="")
+            return create_mock({"success": True})
+
+        self.mock_client.return_value.get.side_effect = fake_get
+        wrapper = VintedWrapper(BASE_URL, make_session())
+
+        def slow_fetch(*_args, **_kwargs):
+            time.sleep(0.05)  # keep the refresh in flight so the race can open
+            return fresh
+
+        with (
+            patch.object(
+                VintedWrapper, "fetch_session", side_effect=slow_fetch
+            ) as fetch,
+            ThreadPoolExecutor(max_workers=workers) as pool,
+        ):
+            results = list(pool.map(lambda _: wrapper.curl("/test"), range(workers)))
+
+        self.assertEqual(results, [{"success": True}] * workers)
+        self.assertEqual(fetch.call_count, 1)
+        self.assertIs(wrapper.session, fresh)
+
+    def test_explicit_refresh_always_fetches(self):
+        """refresh_session() without stale_session keeps refreshing every call"""
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="new")
+        wrapper = VintedWrapper(BASE_URL, make_session())
+
+        with patch.object(VintedWrapper, "fetch_session", return_value=fresh) as fetch:
+            wrapper.refresh_session()
+            wrapper.refresh_session()
+
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_stale_session_already_replaced_skips_fetch(self):
+        """A stale session that was already replaced returns the current one"""
+        old = make_session()
+        wrapper = VintedWrapper(BASE_URL, old)
+        newer = VintedSession(cookies={SESSION_COOKIE_NAME: "newer"}, anon_id="n")
+        wrapper.session = newer
+
+        with patch.object(VintedWrapper, "fetch_session") as fetch:
+            result = wrapper.refresh_session(stale_session=old)
+
+        fetch.assert_not_called()
+        self.assertIs(result, newer)
+        self.assertIs(wrapper.session, newer)
+
+    def test_stale_session_still_current_fetches(self):
+        """A stale session that is still the current one is refreshed"""
+        old = make_session()
+        wrapper = VintedWrapper(BASE_URL, old)
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="f")
+
+        with patch.object(VintedWrapper, "fetch_session", return_value=fresh) as fetch:
+            result = wrapper.refresh_session(stale_session=old)
+
+        fetch.assert_called_once()
+        self.assertIs(result, fresh)
+        self.assertIs(wrapper.session, fresh)
+
+    def test_refreshes_never_overlap(self):
+        """Concurrent explicit refreshes run one at a time"""
+        workers = 5
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        state = {"active": 0, "peak": 0}
+        guard = threading.Lock()
+
+        def fetch(*_args, **_kwargs):
+            with guard:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            time.sleep(0.02)
+            with guard:
+                state["active"] -= 1
+            return make_session()
+
+        with patch.object(VintedWrapper, "fetch_session", side_effect=fetch):
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(lambda _: wrapper.refresh_session(), range(workers)))
+
+        self.assertEqual(state["peak"], 1)
+
+    def test_failed_refresh_releases_lock(self):
+        """A refresh that raises must not leave the lock held"""
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="f")
+
+        with patch.object(
+            VintedWrapper, "fetch_session", side_effect=[RuntimeError("boom"), fresh]
+        ):
+            with self.assertRaises(RuntimeError):
+                wrapper.refresh_session()
+            self.assertIs(wrapper.refresh_session(), fresh)
