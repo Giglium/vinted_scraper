@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import httpx
+
 from src.vinted_scraper import VintedScraper, VintedWrapper
 from src.vinted_scraper.errors import (
     VintedHTTPError,
@@ -59,15 +60,9 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
                 VintedWrapper(wrong_url)
             self.assertEqual(ctx.exception.value, wrong_url)
 
-            self.assertEqual(
-                cm.output,
-                [
-                    (
-                        "ERROR:src.vinted_scraper.errors._base:"
-                        f"'{wrong_url}' is not a valid url, please check it!"
-                    )
-                ],
-            )
+            prefix = "ERROR:src.vinted_scraper.errors._base:"
+            message = f"'{wrong_url}' is not a valid url, please check it!"
+            self.assertEqual(cm.output, [prefix + message])
 
     def test_search(self):
         """Test search method"""
