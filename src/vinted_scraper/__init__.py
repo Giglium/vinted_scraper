@@ -18,6 +18,12 @@ from ._async_scraper import AsyncVintedScraper
 from ._async_wrapper import AsyncVintedWrapper
 from ._scraper import VintedScraper
 from ._wrapper import VintedWrapper
+from .errors import (
+    VintedError,
+    VintedHTTPError,
+    VintedNetworkError,
+    VintedValidationError,
+)
 from .models import OgField, VintedSession
 
 __all__ = [
@@ -27,4 +33,8 @@ __all__ = [
     "VintedScraper",
     "OgField",
     "VintedSession",
+    "VintedError",
+    "VintedHTTPError",
+    "VintedNetworkError",
+    "VintedValidationError",
 ]

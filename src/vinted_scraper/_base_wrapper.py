@@ -2,11 +2,14 @@
 
 import logging
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
 import httpx
 
+from .errors import VintedHTTPError, VintedNetworkError, VintedValidationError
 from .models import VintedSession
 from .utils import (
     API_CATALOG_ITEMS,
@@ -76,11 +79,13 @@ class BaseVintedWrapper:
             ``httpx.Client`` or ``httpx.AsyncClient``.
 
         Raises:
-            RuntimeError: If the base URL is invalid.
+            VintedValidationError: If the base URL is invalid.
         """
         if not url_validator(self.baseurl):
-            _log.error("'%s' is not a valid url", self.baseurl)
-            raise RuntimeError(f"'{self.baseurl}' is not a valid url, please check it!")
+            raise VintedValidationError(
+                f"'{self.baseurl}' is not a valid url, please check it!",
+                self.baseurl,
+            )
 
         log_constructor(
             log=_log,
@@ -165,28 +170,70 @@ class BaseVintedWrapper:
             Parsed JSON dict.
 
         Raises:
-            RuntimeError: If JSON parsing fails.
+            VintedHTTPError: If the body is not valid JSON (e.g. an HTML
+                anti-bot page served with a ``200``) or is not a JSON object.
         """
         try:
-            return response.json()
+            data = response.json()
         except ValueError as e:
-            _log.error("Failed to parse JSON response from %s: %s", endpoint, e)
-            raise RuntimeError(f"Invalid JSON response from {endpoint}: {e}") from e
+            raise VintedHTTPError(
+                f"Invalid JSON response from {endpoint}: {e}",
+                endpoint,
+                response,
+                response.text,
+            ) from e
+        if not isinstance(data, dict):
+            raise VintedHTTPError(
+                f"Unexpected JSON response from {endpoint}: expected an object, "
+                f"got {type(data).__name__}",
+                endpoint,
+                response,
+                response.text,
+            )
+        return data
 
     @staticmethod
-    def _raise_curl_error(endpoint: str, status_code: int) -> NoReturn:
+    def _raise_curl_error(
+        endpoint: str, response: httpx.Response, body: str
+    ) -> NoReturn:
         """Raise for a non-200/non-401 curl response.
 
         Args:
             endpoint: The endpoint that was called.
-            status_code: HTTP status code received.
+            response: The httpx response received.
+            body: The body text already read by the caller (the full body for
+                ``curl``, the streamed ``<head>`` fragment for ``item``).
 
         Raises:
-            RuntimeError: Always.
+            VintedHTTPError: Always.
         """
-        raise RuntimeError(
-            f"Cannot perform API call to endpoint {endpoint}, error code: {status_code}"
+        raise VintedHTTPError(
+            f"Cannot perform API call to endpoint {endpoint}, "
+            f"error code: {response.status_code}",
+            endpoint,
+            response,
+            body,
         )
+
+    @staticmethod
+    @contextmanager
+    def _request_errors(endpoint: str) -> Iterator[None]:
+        """Turn any ``httpx.RequestError`` raised inside into ``VintedNetworkError``.
+
+        Args:
+            endpoint: The endpoint or URL being requested.
+
+        Raises:
+            VintedNetworkError: If the request fails without a response
+                (timeout, connection, decoding or redirect error).
+        """
+        try:
+            yield
+        except httpx.RequestError as e:
+            raise VintedNetworkError(
+                f"Request to {endpoint} failed: {type(e).__name__}: {e}",
+                endpoint,
+            ) from e
 
     @staticmethod
     def _validate_endpoint(endpoint: str) -> None:
@@ -200,14 +247,15 @@ class BaseVintedWrapper:
             endpoint: The endpoint passed to ``curl()``.
 
         Raises:
-            RuntimeError: If the endpoint is not a relative path starting with
-                a single ``/``, or contains ``://`` or a backslash.
+            VintedValidationError: If the endpoint is not a relative path
+                starting with a single ``/``, or contains ``://`` or a
+                backslash.
         """
         if not _RELATIVE_ENDPOINT.fullmatch(endpoint):
-            _log.error("Invalid endpoint rejected: %r", endpoint)
-            raise RuntimeError(
+            raise VintedValidationError(
                 f"'{endpoint}' is not a valid endpoint, "
-                "it must be a relative path starting with a single '/'"
+                "it must be a relative path starting with a single '/'",
+                endpoint,
             )
 
     # -- search / item helpers ------------------------------------------------

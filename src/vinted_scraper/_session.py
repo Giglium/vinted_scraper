@@ -11,15 +11,23 @@ from typing import NoReturn
 
 import httpx
 
-from ..models import VintedSession
-from ._constants import RETRY_BASE_SLEEP
-from ._html import extract_locale_from_html
-from ._httpx import extract_anon_id_from_response, extract_cookie_from_response
-from ._log import log_cookie_fetch_failed, log_session_fetched, log_sleep
+from .errors import VintedHTTPError
+from .models import VintedSession
+from .utils import (
+    HTTP_OK,
+    HTTP_TOO_MANY_REQUESTS,
+    RETRY_BASE_SLEEP,
+    extract_anon_id_from_response,
+    extract_cookie_from_response,
+    extract_locale_from_html,
+    log_cookie_fetch_failed,
+    log_session_fetched,
+    log_sleep,
+)
 
 # NOTE: the CSRF token is intentionally not auto-fetched right now (the API
 # accepts calls without it, see ``build_session``). To re-enable, restore the
-# ``extract_csrf_token`` import from ``._html`` and the commented lines below.
+# ``extract_csrf_token`` import from ``.utils`` and the commented lines below.
 
 __all__ = [
     "build_session",
@@ -87,20 +95,34 @@ def handle_session_failure(
 
 
 def raise_session_error(
-    base_url: str | httpx.URL, response: httpx.Response | None
+    base_url: str | httpx.URL, response: httpx.Response | None, body: str = ""
 ) -> NoReturn:
     """Raise after all session-fetch retries are exhausted.
 
     Args:
         base_url: The base URL that was targeted.
         response: Last httpx response (may be ``None``).
+        body: Landing-page fragment read from the last response.
 
     Raises:
-        RuntimeError: Always.
+        VintedHTTPError: Always.
     """
-    _log.error("Cannot fetch session from %s", base_url)
-    raise RuntimeError(
-        f"Cannot fetch session from {base_url}, because of "
-        f"status code: {response.status_code if response is not None else 'none'} "
-        "different from 200."
+    if response is None:
+        reason = "no response received"
+    elif response.status_code == HTTP_TOO_MANY_REQUESTS:
+        retry_after = response.headers.get("Retry-After")
+        reason = f"rate limited (status code {HTTP_TOO_MANY_REQUESTS}"
+        reason += f", Retry-After: {retry_after})" if retry_after else ")"
+    elif response.status_code != HTTP_OK:
+        reason = f"status code {response.status_code}, expected {HTTP_OK}"
+    else:
+        reason = (
+            f"status code {HTTP_OK} but the page did not hand over a usable "
+            "session (missing cookies or anonymous ID)"
+        )
+    raise VintedHTTPError(
+        f"Cannot fetch session from {base_url}: {reason}.",
+        str(base_url),
+        response,
+        body,
     )

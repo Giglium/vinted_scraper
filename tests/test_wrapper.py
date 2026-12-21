@@ -1,5 +1,5 @@
 # jscpd:ignore-start
-# pylint: disable=protected-access,duplicate-code
+# pylint: disable=protected-access,duplicate-code,too-many-public-methods
 """
 Test the Vinted Wrapper class
 """
@@ -8,7 +8,13 @@ import logging
 import unittest
 from unittest.mock import patch
 
+import httpx
 from src.vinted_scraper import VintedScraper, VintedWrapper
+from src.vinted_scraper.errors import (
+    VintedHTTPError,
+    VintedNetworkError,
+    VintedValidationError,
+)
 from src.vinted_scraper.models import VintedItem, VintedJsonModel
 from src.vinted_scraper.utils import SESSION_COOKIE_NAME
 from tests.utils import (
@@ -49,15 +55,13 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
 
         with self.assertLogs(level=logging.INFO) as cm:
             wrong_url = "wrong url"
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(VintedValidationError) as ctx:
                 VintedWrapper(wrong_url)
+            self.assertEqual(ctx.exception.value, wrong_url)
 
-            self.assertEqual(
-                cm.output,
-                [
-                    f"ERROR:src.vinted_scraper._base_wrapper:'{wrong_url}' is not a valid url"
-                ],
-            )
+            prefix = "ERROR:src.vinted_scraper.errors._base:"
+            message = f"'{wrong_url}' is not a valid url, please check it!"
+            self.assertEqual(cm.output, [prefix + message])
 
     def test_search(self):
         """Test search method"""
@@ -155,6 +159,43 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         self.assertIn("500", str(ctx.exception))
         self.assertIsInstance(ctx.exception, RuntimeError)
 
+    def test_curl_network_error(self):
+        """A transport failure in curl becomes VintedNetworkError."""
+        cause = httpx.ConnectTimeout("timed out")
+        self.mock_client.return_value.get.side_effect = cause
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        with (
+            self.assertRaises(VintedNetworkError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.curl("/test")
+        self.assertIs(ctx.exception.__cause__, cause)
+        self.assertEqual(ctx.exception.endpoint, "/test")
+        self.assertIn("ConnectTimeout: timed out", str(ctx.exception))
+
+    def test_item_network_error(self):
+        """A transport failure while streaming a page becomes VintedNetworkError."""
+        self.mock_client.return_value.stream.side_effect = httpx.ReadTimeout("slow")
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        with (
+            self.assertRaises(VintedNetworkError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.item("123")
+        self.assertIsInstance(ctx.exception.__cause__, httpx.ReadTimeout)
+
+    def test_curl_json_not_an_object(self):
+        """Valid JSON that is not an object is rejected, keeping the dict contract."""
+        setup_mock_get(self.mock_client, json_data=[1, 2], text="[1, 2]")
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        with (
+            self.assertRaises(VintedHTTPError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.curl("/test")
+        self.assertIn("expected an object, got list", str(ctx.exception))
+        self.assertEqual(ctx.exception.body, "[1, 2]")
+
     def test_curl_invalid_json(self):
         """Test curl method with invalid JSON response"""
         setup_mock_get(self.mock_client, text="invalid")
@@ -163,11 +204,14 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         )
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertRaises(RuntimeError) as ctx:
-            with self.assertLogs(level=logging.ERROR):
-                wrapper.curl("/test")
+        with (
+            self.assertRaises(RuntimeError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.curl("/test")
         self.assertIn("JSON", str(ctx.exception))
-        self.assertIsInstance(ctx.exception, RuntimeError)
+        self.assertIsInstance(ctx.exception, VintedHTTPError)
+        self.assertEqual(ctx.exception.body, "invalid")
 
     def test_refresh_session_no_cookie_in_response(self):
         """A 200 without a cookie is unusable: it warns and then raises."""
@@ -175,9 +219,11 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         self.mock_client.return_value.base_url = BASE_URL
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertLogs(level=logging.WARNING) as cm:
-            with self.assertRaises(RuntimeError):
-                wrapper.refresh_session(retries=1)
+        with (
+            self.assertLogs(level=logging.WARNING) as cm,
+            self.assertRaises(RuntimeError),
+        ):
+            wrapper.refresh_session(retries=1)
         self.assertTrue(any("cookies" in line for line in cm.output))
 
     def test_refresh_session_non_200_status(self):
@@ -186,9 +232,11 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         self.mock_client.return_value.base_url = BASE_URL
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertRaises(RuntimeError) as ctx:
-            with self.assertLogs(level=logging.ERROR):
-                wrapper.refresh_session(retries=1)
+        with (
+            self.assertRaises(RuntimeError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.refresh_session(retries=1)
         self.assertIn("500", str(ctx.exception))
         self.assertIsInstance(ctx.exception, RuntimeError)
 
@@ -199,10 +247,31 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         self.mock_client.return_value.base_url = BASE_URL
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertRaises(RuntimeError):
-            with self.assertLogs(level=logging.ERROR):
-                wrapper.refresh_session(retries=2)
+        with self.assertRaises(RuntimeError), self.assertLogs(level=logging.ERROR):
+            wrapper.refresh_session(retries=2)
         mock_sleep.assert_called_once()
+
+    @patch("src.vinted_scraper._wrapper.time.sleep")
+    def test_refresh_session_429_does_not_retry(self, mock_sleep):
+        """A landing-page 429 raises at once: no retry, no sleep."""
+        setup_mock_cookie_stream(
+            self.mock_client,
+            status_code=429,
+            with_cookie=False,
+            headers={"Retry-After": "30"},
+        )
+        self.mock_client.return_value.base_url = BASE_URL
+
+        wrapper = VintedWrapper(BASE_URL, make_session())
+        with (
+            self.assertRaises(VintedHTTPError) as ctx,
+            self.assertLogs(level=logging.ERROR),
+        ):
+            wrapper.refresh_session(retries=3)
+        self.assertEqual(ctx.exception.status_code, 429)
+        self.assertEqual(ctx.exception.retry_after, 30)
+        self.assertEqual(self.mock_client.return_value.stream.call_count, 1)
+        mock_sleep.assert_not_called()
 
     def test_fetch_session_returns_all_identifiers(self):
         """fetch_session returns cookies and anon id (CSRF is not auto-fetched)."""
@@ -222,11 +291,10 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         setup_mock_cookie_stream(self.mock_client, with_cookie=False)
         self.mock_client.return_value.base_url = BASE_URL
 
-        with self.assertLogs(level=logging.WARNING):
-            with self.assertRaises(RuntimeError):
-                VintedWrapper.fetch_session(
-                    self.mock_client.return_value, {}, [SESSION_COOKIE_NAME], retries=1
-                )
+        with self.assertLogs(level=logging.WARNING), self.assertRaises(RuntimeError):
+            VintedWrapper.fetch_session(
+                self.mock_client.return_value, {}, [SESSION_COOKIE_NAME], retries=1
+            )
 
     def test_refresh_session_stores_tokens_and_returns_session(self):
         """refresh_session stores the cookies + anon id and returns the session."""
@@ -248,9 +316,11 @@ class TestVintedWrapper(ClientPatchMixin, unittest.TestCase):
         self.mock_client.return_value.base_url = BASE_URL
 
         wrapper = VintedWrapper(BASE_URL, make_session())
-        with self.assertLogs(level=logging.WARNING) as cm:
-            with self.assertRaises(RuntimeError):
-                wrapper.refresh_session(retries=1)
+        with (
+            self.assertLogs(level=logging.WARNING) as cm,
+            self.assertRaises(RuntimeError),
+        ):
+            wrapper.refresh_session(retries=1)
         self.assertTrue(any("anon_id" in line for line in cm.output))
 
     def test_context_manager(self):

@@ -8,17 +8,18 @@ from urllib.parse import urlencode
 
 __all__ = [
     "log_constructor",
-    "log_interaction",
-    "log_sleep",
-    "log_refresh_cookie",
-    "log_search",
-    "log_user",
-    "log_item",
+    "log_cookie_fetch_failed",
+    "log_error",
+    "log_cookie_retry",
     "log_curl_request",
     "log_curl_response",
+    "log_interaction",
+    "log_item",
+    "log_refresh_cookie",
+    "log_search",
     "log_session_fetched",
-    "log_cookie_retry",
-    "log_cookie_fetch_failed",
+    "log_sleep",
+    "log_user",
 ]
 
 
@@ -224,3 +225,15 @@ def log_cookie_fetch_failed(
         retries,
         status_code or "unknown",
     )
+
+
+def log_error(log: Logger, message: str) -> None:
+    """Logs a library error at ``ERROR`` level.
+
+    Called by ``VintedError`` on creation, so raise sites never log twice.
+
+    Args:
+        log: Logger instance.
+        message: The error message.
+    """
+    log.error("%s", message)

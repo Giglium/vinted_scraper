@@ -15,7 +15,7 @@ class VintedSession:
     The ``csrf_token`` is a supported field (it is sent when set and can be
     supplied by a caller), but it is **not** auto-fetched from the landing page:
     the API currently accepts calls without it. See
-    ``utils/_session.py::build_session`` for how to re-enable that.
+    ``_session.py::build_session`` for how to re-enable that.
 
     Attributes:
         cookies: Session cookies keyed by name.

@@ -10,17 +10,17 @@ from typing import Any
 import httpx
 
 from ._base_wrapper import BaseVintedWrapper
+from ._session import build_session, handle_session_failure, raise_session_error
 from .models import VintedSession
 from .utils import (
     CSRF_MARKER,
     DEFAULT_RETRIES,
     HEAD_END_TAG,
     HTTP_OK,
+    HTTP_TOO_MANY_REQUESTS,
     HTTP_UNAUTHORIZED,
     STREAM_CHUNK_SIZE,
     ChunkAccumulator,
-    build_session,
-    handle_session_failure,
     log_cookie_retry,
     log_curl_request,
     log_curl_response,
@@ -30,7 +30,6 @@ from .utils import (
     log_search,
     log_user,
     parse_item_page,
-    raise_session_error,
 )
 
 _log = logging.getLogger(__name__)
@@ -107,7 +106,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         httpx async clients (site host and ``api.`` host).
 
         Raises:
-            RuntimeError: If the base URL is invalid.
+            VintedValidationError: If the base URL is invalid.
 
         Note:
             Use the create() factory method instead of direct instantiation to
@@ -127,7 +126,8 @@ class AsyncVintedWrapper(BaseVintedWrapper):
             The ``VintedSession`` returned by :meth:`fetch_session`.
 
         Raises:
-            RuntimeError: If cookies cannot be fetched after all retries.
+            VintedHTTPError: If the session cannot be fetched after all retries.
+            VintedNetworkError: If the request fails without a response.
         """
         log_refresh_cookie(_log)
         session = await AsyncVintedWrapper.fetch_session(
@@ -158,9 +158,11 @@ class AsyncVintedWrapper(BaseVintedWrapper):
             A ``VintedSession`` with the cookies, CSRF token and anonymous id.
 
         Raises:
-            RuntimeError: If cookies cannot be fetched after all retries.
+            VintedHTTPError: If the session cannot be fetched after all retries,
+                or at once on a ``429`` (rate limited).
+            VintedNetworkError: If the request fails without a response.
         """
-        response = None
+        response, html = None, ""
 
         for i in range(retries):
             log_interaction(_log, i, retries)
@@ -173,11 +175,14 @@ class AsyncVintedWrapper(BaseVintedWrapper):
                 if session.is_usable():
                     return session
 
+            if response.status_code == HTTP_TOO_MANY_REQUESTS:
+                break  # Retrying a rate limit only extends it.
+
             sleep_time = handle_session_failure(response, i, retries)
             if i < retries - 1:
                 await asyncio.sleep(sleep_time)
 
-        raise_session_error(client.base_url, response)
+        raise_session_error(client.base_url, response, html)
 
     @staticmethod
     async def _stream_until(
@@ -198,15 +203,21 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         Returns:
             Tuple of ``(html, response)``. ``html`` is empty for non-200
             responses.
+
+        Raises:
+            VintedNetworkError: If the request fails without a response.
         """
         acc = ChunkAccumulator(stop_marker)
-        async with client.stream("GET", url, headers=headers) as response:
-            if response.status_code == HTTP_OK:
-                async for chunk in response.aiter_text(chunk_size=STREAM_CHUNK_SIZE):
-                    if acc.add(chunk):
-                        break
-            else:
-                await response.aread()
+        with AsyncVintedWrapper._request_errors(url):
+            async with client.stream("GET", url, headers=headers) as response:
+                if response.status_code == HTTP_OK:
+                    async for chunk in response.aiter_text(
+                        chunk_size=STREAM_CHUNK_SIZE
+                    ):
+                        if acc.add(chunk):
+                            break
+                else:
+                    await response.aread()
         return acc.text, response
 
     async def search(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -269,7 +280,8 @@ class AsyncVintedWrapper(BaseVintedWrapper):
             found and requested).
 
         Raises:
-            RuntimeError: If the item page cannot be fetched (non-200 status).
+            VintedHTTPError: If the item page cannot be fetched (non-200 status).
+            VintedNetworkError: If the request fails without a response.
         """
         log_item(_log, item_id, fields)
         endpoint = self._item_endpoint(item_id)
@@ -285,7 +297,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
         if status_code == HTTP_OK:
             return parse_item_page(item_id, head_html, fields)
 
-        self._raise_curl_error(endpoint, status_code)
+        self._raise_curl_error(endpoint, response, head_html)
 
     async def curl(
         self,
@@ -312,14 +324,17 @@ class AsyncVintedWrapper(BaseVintedWrapper):
             Dictionary containing the parsed JSON response.
 
         Raises:
-            RuntimeError: If response status is not 200 or JSON parsing fails.
+            VintedHTTPError: If the response status is not 200 or JSON parsing
+                fails.
+            VintedNetworkError: If the request fails without a response.
         """
         self._validate_endpoint(endpoint)
         client = self._api_client if api_endpoint else self._client
         headers = self._build_curl_headers()
         log_curl_request(_log, str(client.base_url), endpoint, headers, params)
 
-        response = await client.get(endpoint, headers=headers, params=params)
+        with self._request_errors(endpoint):
+            response = await client.get(endpoint, headers=headers, params=params)
 
         log_curl_response(
             _log, endpoint, response.status_code, response.headers, response.text
@@ -335,7 +350,7 @@ class AsyncVintedWrapper(BaseVintedWrapper):
                 endpoint, params, api_endpoint=api_endpoint, _retries=_retries + 1
             )
 
-        self._raise_curl_error(endpoint, response.status_code)
+        self._raise_curl_error(endpoint, response, response.text)
 
     async def __aenter__(self) -> "AsyncVintedWrapper":  # pragma: no cover
         """Enter async context manager.
