@@ -6,6 +6,8 @@ DOC_FOLDER := $(ROOT)/docs
 MODULE_NAME := vinted_scraper
 VERSION := $(shell git -C $(PROJECT_FOLDER) describe --tags --abbrev=0 )
 
+QUICKSTARTS := async_wrapper async_scraper wrapper scraper
+
 SUPER_LINTER_FMT := -e VALIDATE_PYTHON_MYPY=false -e FIX_JAVASCRIPT_PRETTIER=true -e FIX_MARKDOWN=true -e FIX_MARKDOWN_PRETTIER=true -e FIX_JSON=true -e FIX_JSON_PRETTIER=true -e FIX_YAML_PRETTIER=true -e FIX_PYTHON_BLACK=true -e FIX_PYTHON_ISORT=true -e FIX_GITHUB_ACTIONS_ZIZMOR=true -e VALIDATE_TRIVY=false -e VALIDATE_BIOME_FORMAT=false -e VALIDATE_BIOME_LINT=false -e VALIDATE_PYTHON_RUFF=false -e VALIDATE_PYTHON_RUFF_FORMAT=false -e FIX_HTML_PRETTIER=true
 
 # ====================================================================================
@@ -23,11 +25,15 @@ act.test: ## Run the tests github actions
 	@act -W '.github/workflows/tests.yml'
 
 .PHONY: quickstarts
-quickstarts: ## Run the quickstarts
-	@uv run -m examples.async_wrapper
-	@uv run -m examples.async_scraper
-	@uv run -m examples.wrapper
-	@uv run -m examples.scraper
+quickstarts: ## Run one randomly picked quickstart (QUICKSTART=<name> to force one)
+	@set -e; \
+	list="$(QUICKSTARTS)"; \
+	name="$(QUICKSTART)"; \
+	if [ -z "$$name" ]; then \
+		name=$$(printf '%s\n' $$list | awk 'BEGIN{srand()} {a[NR]=$$0} END{print a[int(rand()*NR)+1]}'); \
+	fi; \
+	echo "Running quickstart: $$name"; \
+	uv run -m examples.$$name
 
 .PHONY: act.quickstarts
 act.quickstarts: ## Run the quickstarts github actions

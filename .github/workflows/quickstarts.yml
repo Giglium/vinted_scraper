@@ -33,17 +33,8 @@ jobs:
       - name: Setup
         uses: "$/.github/actions/setup-python"
 
-      - name: Run the async wrapper quickstart
-        run: uv run -m examples.async_wrapper
-
-      - name: Run the async scraper quickstart
-        run: uv run -m examples.async_scraper
-
-      - name: Run the wrapper quickstart
-        run: uv run -m examples.wrapper
-
-      - name: Run the scraper quickstart
-        run: uv run -m examples.scraper
+      - name: Run a randomly picked quickstart
+        run: make quickstarts
 
       - name: Open an issue if a scheduled quickstart failed
         if: failure() && github.event_name == 'schedule'
