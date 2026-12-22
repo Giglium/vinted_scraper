@@ -3,6 +3,7 @@
 """Vinted wrapper for raw JSON responses."""
 
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -57,6 +58,7 @@ class VintedWrapper(BaseVintedWrapper):
 
     _client: httpx.Client = field(init=False, repr=False)
     _api_client: httpx.Client = field(init=False, repr=False)
+    _refresh_lock: threading.Lock = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Initialize VintedWrapper after dataclass initialization.
@@ -71,31 +73,50 @@ class VintedWrapper(BaseVintedWrapper):
         site_config, api_config = self._validate_and_init()
         self._client = httpx.Client(**site_config)
         self._api_client = httpx.Client(**api_config)
+        self._refresh_lock = threading.Lock()
         if self._needs_session():
             self.refresh_session()
 
-    def refresh_session(self, retries: int = DEFAULT_RETRIES) -> VintedSession:
+    def refresh_session(
+        self,
+        retries: int = DEFAULT_RETRIES,
+        *,
+        stale_session: VintedSession | None = None,
+    ) -> VintedSession:
         """Manually refresh the session cookie and API tokens.
+
+        Refreshes run one at a time. When ``stale_session`` is given and
+        ``self.session`` is no longer that object, another request already
+        replaced it: the current session is returned without fetching.
 
         Args:
             retries: Number of retry attempts (default: 3).
+            stale_session: The session a failed request was sent with. Leave
+                None to always refresh.
 
         Returns:
-            The ``VintedSession`` returned by :meth:`fetch_session`.
+            The current ``VintedSession``.
 
         Raises:
             VintedHTTPError: If the session cannot be fetched after all retries.
             VintedNetworkError: If the request fails without a response.
         """
-        log_refresh_cookie(_log)
-        session = VintedWrapper.fetch_session(
-            self._client,
-            self._get_cookie_headers(),
-            self.cookie_names,
-            retries,
-        )
-        self.session = session
-        return session
+        with self._refresh_lock:
+            if (
+                stale_session is not None
+                and self.session is not None
+                and self.session is not stale_session
+            ):
+                return self.session
+            log_refresh_cookie(_log)
+            session = VintedWrapper.fetch_session(
+                self._client,
+                self._get_cookie_headers(),
+                self.cookie_names,
+                retries,
+            )
+            self.session = session
+            return session
 
     @staticmethod
     def fetch_session(
@@ -284,6 +305,7 @@ class VintedWrapper(BaseVintedWrapper):
         """
         self._validate_endpoint(endpoint)
         client = self._api_client if api_endpoint else self._client
+        stale_session = self.session
         headers = self._build_curl_headers()
         log_curl_request(_log, str(client.base_url), endpoint, headers, params)
 
@@ -299,7 +321,7 @@ class VintedWrapper(BaseVintedWrapper):
 
         if response.status_code == HTTP_UNAUTHORIZED and _retries < DEFAULT_RETRIES:
             log_cookie_retry(_log, response.status_code)
-            self.refresh_session()
+            self.refresh_session(stale_session=stale_session)
             return self.curl(
                 endpoint, params, api_endpoint=api_endpoint, _retries=_retries + 1
             )

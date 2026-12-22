@@ -4,6 +4,7 @@
 Test the Async Vinted Wrapper class
 """
 
+import asyncio
 import logging
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -15,7 +16,7 @@ from src.vinted_scraper.errors import (
     VintedNetworkError,
     VintedValidationError,
 )
-from src.vinted_scraper.models import VintedItem, VintedJsonModel
+from src.vinted_scraper.models import VintedItem, VintedJsonModel, VintedSession
 from src.vinted_scraper.utils import SESSION_COOKIE_NAME
 from tests.utils import (
     BASE_URL,
@@ -539,3 +540,124 @@ class TestAsyncVintedWrapperEdgeCases(
 if __name__ == "__main__":
     unittest.main()
 # jscpd:ignore-end
+
+
+class TestAsyncVintedWrapperConcurrent401(
+    ClientPatchMixin, unittest.IsolatedAsyncioTestCase
+):
+    """Concurrent 401s must trigger a single session refresh"""
+
+    client_target = "src.vinted_scraper._async_wrapper.httpx.AsyncClient"
+
+    async def test_concurrent_401_refreshes_once(self):
+        """N tasks failing with the same stale session fetch one new session"""
+        workers = 5
+        failed = 0
+        all_failed = asyncio.Event()
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="new")
+
+        async def fake_get(*_args, headers=None, **_kwargs):
+            nonlocal failed
+            if COOKIE_VALUE in str(headers):
+                failed += 1
+                if failed == workers:
+                    all_failed.set()
+                await all_failed.wait()  # every task sees the 401 first
+                return create_mock(status_code=401, text="")
+            return create_mock({"success": True})
+
+        self.mock_client.return_value.get = AsyncMock(side_effect=fake_get)
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+
+        async def slow_fetch(*_args, **_kwargs):
+            await asyncio.sleep(0.05)  # keep the refresh in flight
+            return fresh
+
+        with patch.object(
+            AsyncVintedWrapper, "fetch_session", new=AsyncMock(side_effect=slow_fetch)
+        ) as fetch:
+            results = await asyncio.gather(
+                *(wrapper.curl("/test") for _ in range(workers))
+            )
+
+        self.assertEqual(results, [{"success": True}] * workers)
+        self.assertEqual(fetch.await_count, 1)
+        self.assertIs(wrapper.session, fresh)
+
+    async def test_explicit_refresh_always_fetches(self):
+        """refresh_session() without stale_session keeps refreshing every call"""
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="new")
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+
+        with patch.object(
+            AsyncVintedWrapper, "fetch_session", new=AsyncMock(return_value=fresh)
+        ) as fetch:
+            await wrapper.refresh_session()
+            await wrapper.refresh_session()
+
+        self.assertEqual(fetch.await_count, 2)
+
+    async def test_stale_session_already_replaced_skips_fetch(self):
+        """A stale session that was already replaced returns the current one"""
+        old = make_session()
+        wrapper = AsyncVintedWrapper(BASE_URL, old)
+        newer = VintedSession(cookies={SESSION_COOKIE_NAME: "newer"}, anon_id="n")
+        wrapper.session = newer
+
+        with patch.object(
+            AsyncVintedWrapper, "fetch_session", new=AsyncMock()
+        ) as fetch:
+            result = await wrapper.refresh_session(stale_session=old)
+
+        fetch.assert_not_awaited()
+        self.assertIs(result, newer)
+        self.assertIs(wrapper.session, newer)
+
+    async def test_stale_session_still_current_fetches(self):
+        """A stale session that is still the current one is refreshed"""
+        old = make_session()
+        wrapper = AsyncVintedWrapper(BASE_URL, old)
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="f")
+
+        with patch.object(
+            AsyncVintedWrapper, "fetch_session", new=AsyncMock(return_value=fresh)
+        ) as fetch:
+            result = await wrapper.refresh_session(stale_session=old)
+
+        fetch.assert_awaited_once()
+        self.assertIs(result, fresh)
+        self.assertIs(wrapper.session, fresh)
+
+    async def test_refreshes_never_overlap(self):
+        """Concurrent explicit refreshes run one at a time"""
+        workers = 5
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+        state = {"active": 0, "peak": 0}
+
+        async def fetch(*_args, **_kwargs):
+            state["active"] += 1
+            state["peak"] = max(state["peak"], state["active"])
+            await asyncio.sleep(0.02)
+            state["active"] -= 1
+            return make_session()
+
+        with patch.object(
+            AsyncVintedWrapper, "fetch_session", new=AsyncMock(side_effect=fetch)
+        ):
+            await asyncio.gather(*(wrapper.refresh_session() for _ in range(workers)))
+
+        self.assertEqual(state["peak"], 1)
+
+    async def test_failed_refresh_releases_lock(self):
+        """A refresh that raises must not leave the lock held"""
+        wrapper = AsyncVintedWrapper(BASE_URL, make_session())
+        fresh = VintedSession(cookies={SESSION_COOKIE_NAME: "fresh"}, anon_id="f")
+
+        with patch.object(
+            AsyncVintedWrapper,
+            "fetch_session",
+            new=AsyncMock(side_effect=[RuntimeError("boom"), fresh]),
+        ):
+            with self.assertRaises(RuntimeError):
+                await wrapper.refresh_session()
+            self.assertIs(await wrapper.refresh_session(), fresh)
